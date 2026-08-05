@@ -1,0 +1,38 @@
+# Patroni 使用 K8s Endpoints 做 leader election，需要 RBAC 权限
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "pg.fullname" . }}
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "pg.fullname" . }}
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+rules:
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["create", "get", "list", "patch", "update", "watch", "delete"]
+- apiGroups: [""]
+  resources: ["endpoints"]
+  verbs: ["create", "get", "list", "patch", "update", "watch", "delete"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "watch", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "pg.fullname" . }}
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "pg.fullname" . }}
+subjects:
+- kind: ServiceAccount
+  name: {{ include "pg.fullname" . }}

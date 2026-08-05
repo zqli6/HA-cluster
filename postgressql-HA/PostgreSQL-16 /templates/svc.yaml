@@ -1,0 +1,17 @@
+# 主库入口（应用连这个）：Patroni 会给 master pod 打 role=master label
+# 但 Spilo 默认不靠 label 路由，应用直接连 headless svc 任意节点都行
+# Patroni REST API 的 /primary 和 /replica 可做健康检查路由
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pg.fullname" . }}
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: postgresql
+      port: {{ .Values.service.port }}
+      targetPort: postgresql
+  selector:
+    {{- include "pg.selectorLabels" . | nindent 4 }}

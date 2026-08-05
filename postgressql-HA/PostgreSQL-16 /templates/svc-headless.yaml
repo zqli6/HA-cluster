@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pg.headlessName" . }}
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  clusterIP: None
+  publishNotReadyAddresses: true
+  ports:
+    - name: postgresql
+      port: {{ .Values.ports.postgresql }}
+      targetPort: postgresql
+    - name: patroni
+      port: {{ .Values.ports.patroni }}
+      targetPort: patroni
+  selector:
+    {{- include "pg.selectorLabels" . | nindent 4 }}

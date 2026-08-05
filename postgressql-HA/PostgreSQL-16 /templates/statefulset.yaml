@@ -1,0 +1,175 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "pg.fullname" . }}
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+    cluster-name: {{ .Values.patroni.scope }}
+spec:
+  serviceName: {{ include "pg.headlessName" . }}
+  replicas: {{ .Values.replicaCount }}
+  podManagementPolicy: {{ .Values.podManagementPolicy }}
+  selector:
+    matchLabels:
+      {{- include "pg.selectorLabels" . | nindent 6 }}
+      cluster-name: {{ .Values.patroni.scope }}
+  template:
+    metadata:
+      labels:
+        {{- include "pg.labels" . | nindent 8 }}
+        cluster-name: {{ .Values.patroni.scope }}
+    spec:
+      serviceAccountName: {{ include "pg.fullname" . }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: spilo
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.ports.postgresql }}
+              name: postgresql
+            - containerPort: {{ .Values.ports.patroni }}
+              name: patroni
+          env:
+            - name: SCOPE
+              value: {{ .Values.patroni.scope | quote }}
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: DCS_ENABLE_KUBERNETES_API
+              value: "true"
+            - name: KUBERNETES_SCOPE_LABEL
+              value: "cluster-name"
+            - name: KUBERNETES_LABELS
+              value: '{"cluster-name":"{{ .Values.patroni.scope }}"}'
+            - name: KUBERNETES_USE_CONFIGMAPS
+              value: "true"
+            - name: ALLOW_NOSSL
+              value: "true"
+            - name: PGPASSWORD_SUPERUSER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pg.fullname" . }}-auth
+                  key: superuser-password
+            - name: PGPASSWORD_STANDBY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pg.fullname" . }}-auth
+                  key: replication-password
+            - name: PGUSER_SUPERUSER
+              value: "postgres"
+            - name: PGUSER_STANDBY
+              value: {{ .Values.auth.replicationUser | quote }}
+            - name: PATRONI_SCOPE
+              value: {{ .Values.patroni.scope | quote }}
+            - name: PATRONI_KUBERNETES_POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: PATRONI_KUBERNETES_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: PATRONI_KUBERNETES_LABELS
+              value: '{"cluster-name":"{{ .Values.patroni.scope }}"}'
+            - name: PATRONI_KUBERNETES_USE_ENDPOINTS
+              value: "true"
+            - name: PATRONI_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: PATRONI_POSTGRESQL_DATA_DIR
+              value: "{{ .Values.persistence.mountPath }}/pgroot/data"
+            - name: PATRONI_POSTGRESQL_LISTEN
+              value: "0.0.0.0:{{ .Values.ports.postgresql }}"
+            - name: PATRONI_RESTAPI_LISTEN
+              value: "0.0.0.0:{{ .Values.ports.patroni }}"
+            - name: PATRONI_TTL
+              value: {{ .Values.patroni.ttl | quote }}
+            - name: PATRONI_LOOP_WAIT
+              value: {{ .Values.patroni.loopWait | quote }}
+            - name: PATRONI_RETRY_TIMEOUT
+              value: {{ .Values.patroni.retryTimeout | quote }}
+            - name: PATRONI_MAXIMUM_LAG_ON_FAILOVER
+              value: {{ .Values.patroni.maximumLagOnFailover | quote }}
+            - name: PATRONI_SUPERUSER_USERNAME
+              value: "postgres"
+            - name: PATRONI_SUPERUSER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pg.fullname" . }}-auth
+                  key: superuser-password
+            - name: PATRONI_REPLICATION_USERNAME
+              value: {{ .Values.auth.replicationUser | quote }}
+            - name: PATRONI_REPLICATION_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pg.fullname" . }}-auth
+                  key: replication-password
+            - name: PGDATA
+              value: "{{ .Values.persistence.mountPath }}/pgroot/data"
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: patroni
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: patroni
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: patroni
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: pgdata
+              mountPath: {{ .Values.persistence.mountPath }}
+  {{- if .Values.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+        labels:
+          {{- include "pg.labels" . | nindent 10 }}
+      spec:
+        accessModes:
+          - {{ .Values.persistence.accessMode }}
+        {{- if .Values.persistence.storageClass }}
+        storageClassName: {{ .Values.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+  {{- end }}

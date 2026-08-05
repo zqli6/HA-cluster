@@ -1,0 +1,35 @@
+# 主库入口（只路由到 spilo-role=master 的 Pod）
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pg.fullname" . }}-primary
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: postgresql
+      port: {{ .Values.service.port }}
+      targetPort: postgresql
+  selector:
+    app.kubernetes.io/name: {{ include "pg.name" . }}
+    cluster-name: {{ .Values.patroni.scope }}
+    spilo-role: master
+---
+# 从库入口（只读查询连这个）
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pg.fullname" . }}-replica
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: postgresql
+      port: {{ .Values.service.port }}
+      targetPort: postgresql
+  selector:
+    app.kubernetes.io/name: {{ include "pg.name" . }}
+    cluster-name: {{ .Values.patroni.scope }}
+    spilo-role: replica
