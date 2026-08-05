@@ -1,0 +1,6 @@
+apiVersion: v2
+name: postgresql-ha
+description: PostgreSQL HA cluster (Spilo/Patroni, 1 primary + 2 standby, auto-failover)
+type: application
+version: 1.0.0
+appVersion: "16"

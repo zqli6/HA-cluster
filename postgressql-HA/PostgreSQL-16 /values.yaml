@@ -1,0 +1,72 @@
+image:
+  repository: ghcr.io/zalando/spilo-16
+  tag: "3.3-p1"
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 3
+
+auth:
+  superuserPassword: "5pX!8b.N7f3j"
+  replicationUser: "replicator"
+  replicationPassword: "5pX!8b.N7f3j"
+
+patroni:
+  scope: "pg-ha"
+  ttl: 30
+  loopWait: 10
+  retryTimeout: 10
+  maximumLagOnFailover: 33554432
+
+ports:
+  postgresql: 5432
+  patroni: 8008
+
+service:
+  type: ClusterIP
+  port: 5432
+
+persistence:
+  enabled: true
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: "100Gi"
+  mountPath: /home/postgres/pgdata
+
+resources:
+  requests:
+    cpu: "500m"
+    memory: "512Mi"
+  limits:
+    cpu: "2"
+    memory: "4Gi"
+
+podManagementPolicy: Parallel
+
+haproxy:
+  replicas: 2
+  image:
+    repository: haproxy
+    tag: "2.9-alpine"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "500m"
+      memory: "128Mi"
+
+nodeSelector: {}
+tolerations: []
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgresql-ha
