@@ -88,7 +88,7 @@ helm upgrade pg ./postgresql-ha -n ai
 ```bash
 helm uninstall pg -n ai
 
-# 1清理残留（重要！）
+# 清理残留（重要！）
 kubectl delete configmap -n ai pg-ha-leader pg-ha-config 2>/dev/null
 
 # PVC 需手动清理
