@@ -32,7 +32,9 @@ kubectl get pods -n elastic-system
 ### 直接能访问该网址
 ```
 # 官方推荐：构建时直接从 GitHub 下载 IK 插件
-FROM elasticsearch:7.17.9
+# FROM elasticsearch:7.17.9
+# 推荐使用Lzq SWR镜像
+FROM swr.cn-southwest-2.myhuaweicloud.com/zqli/elasticsearch:7.17.9
 
 # 使用官方迁移后的新项目地址下载 v7.17.9 插件
 RUN bin/elasticsearch-plugin install --batch \
