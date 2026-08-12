@@ -1,0 +1,24 @@
+apiVersion: kibana.k8s.elastic.co/v1
+kind: Kibana
+metadata:
+  name: kibana
+  namespace: <your-ns>
+spec:
+  version: 8.19.18
+  image: swr.cn-southwest-2.myhuaweicloud.com/zqli/docker.elastic.co/kibana/kibana:8.19.18
+  count: 1
+  elasticsearchRef:
+    name: elasticsearch
+  config:
+    telemetry.enabled: false
+  podTemplate:
+    spec:
+      containers:
+      - name: kibana
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: 1
+            memory: 2Gi
