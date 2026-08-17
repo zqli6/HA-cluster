@@ -1,0 +1,31 @@
+# Redis Cluster 模式（分片集群，SWR 镜像版）
+# 架构：3 master + 3 replica = 6 节点，数据自动分片（16384 slots）
+# 部署顺序：kubectl apply -f crds.yaml → operator.yaml → 本文件
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisCluster
+metadata:
+  name: redis-cluster
+spec:
+  clusterSize: 3
+  clusterVersion: "v7"
+  kubernetesConfig:
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/quay.io/opstree/redis:v7.2.13
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 200m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+  redisExporter:
+    enabled: false
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis-exporter:v1.44.0

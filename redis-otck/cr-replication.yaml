@@ -1,0 +1,33 @@
+# Redis 主从复制模式（无自动 failover，SWR 镜像版）
+# 架构：1 master + 2 replica，手动切换主从
+# 如需自动 failover 请用 cr-sentinel.yaml
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisReplication
+metadata:
+  name: redis-replication
+spec:
+  clusterSize: 3
+  kubernetesConfig:
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis:7.2.14
+    imagePullPolicy: IfNotPresent
+    redisSecret:
+      name: redis-password
+      key: password
+    resources:
+      requests:
+        cpu: 200m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+  redisExporter:
+    enabled: false
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis-exporter:v1.44.0

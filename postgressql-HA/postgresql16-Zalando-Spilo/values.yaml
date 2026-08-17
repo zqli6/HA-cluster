@@ -1,5 +1,5 @@
 image:
-  repository: ghcr.io/zalando/spilo-16
+  repository: swr.cn-southwest-2.myhuaweicloud.com/zqli/ghcr.io/zalando/spilo-16
   tag: "3.3-p1"
   pullPolicy: IfNotPresent
 
@@ -19,6 +19,23 @@ patroni:
   loopWait: 10
   retryTimeout: 10
   maximumLagOnFailover: 33554432
+
+# PostgreSQL 运行参数（通过 SPILO_CONFIGURATION 注入 bootstrap.dcs.postgresql.parameters）
+# 注意：
+#   - shared_buffers / max_connections 会被 Spilo 按内存自动覆盖，这里设置无效
+#   - 其余参数（effective_cache_size / work_mem 等）生效
+#   - 参考阶梯配置见 DEPLOYMENT.md
+postgresql:
+  parameters:
+    effective_cache_size: "3GB"
+    work_mem: "4MB"
+    maintenance_work_mem: "128MB"
+    max_wal_size: "1GB"
+    checkpoint_timeout: "5min"
+    synchronous_commit: "on"
+    default_statistics_target: "100"
+    random_page_cost: "1.1"
+    effective_io_concurrency: "200"
 
 ports:
   postgresql: 5432
@@ -48,7 +65,7 @@ podManagementPolicy: Parallel
 haproxy:
   replicas: 2
   image:
-    repository: haproxy
+    repository: swr.cn-southwest-2.myhuaweicloud.com/zqli/haproxy
     tag: "2.9-alpine"
     pullPolicy: IfNotPresent
   resources:

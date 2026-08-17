@@ -92,8 +92,6 @@ spec:
                   fieldPath: metadata.namespace
             - name: PATRONI_KUBERNETES_LABELS
               value: '{"cluster-name":"{{ .Values.patroni.scope }}"}'
-            - name: PATRONI_KUBERNETES_USE_ENDPOINTS
-              value: "true"
             - name: PATRONI_NAME
               valueFrom:
                 fieldRef:
@@ -102,6 +100,10 @@ spec:
               value: "{{ .Values.persistence.mountPath }}/pgroot/data"
             - name: PATRONI_POSTGRESQL_LISTEN
               value: "0.0.0.0:{{ .Values.ports.postgresql }}"
+            {{- if .Values.postgresql.parameters }}
+            - name: SPILO_CONFIGURATION
+              value: {{ printf "bootstrap:\n  dcs:\n    postgresql:\n      parameters:\n%s" (toYaml .Values.postgresql.parameters | indent 8) | quote }}
+            {{- end }}
             - name: PATRONI_RESTAPI_LISTEN
               value: "0.0.0.0:{{ .Values.ports.patroni }}"
             - name: PATRONI_TTL

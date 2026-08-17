@@ -1,0 +1,58 @@
+# Redis Sentinel 模式（SWR 镜像版）
+# 架构：RedisReplication (1 master + 2 replica) + RedisSentinel (3 哨兵节点自动 failover)
+# 部署顺序：kubectl apply -f crds.yaml → operator.yaml → 本文件
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisReplication
+metadata:
+  name: redis-replication
+spec:
+  clusterSize: 3
+  kubernetesConfig:
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis:7.2.14
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 200m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+  storage:
+    volumeClaimTemplate:
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 10Gi
+  redisExporter:
+    enabled: false
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis-exporter:v1.44.0
+---
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisSentinel
+metadata:
+  name: redis-sentinel
+spec:
+  clusterSize: 3
+  kubernetesConfig:
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis-sentinel:v7.2.13
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+  redisSentinelConfig:
+    redisReplicationName: redis-replication
+    masterGroupName: "mymaster"
+    redisPort: "6379"
+    quorum: "2"
+    parallelSyncs: "1"
+    failoverTimeout: "30000"
+    downAfterMilliseconds: "5000"
+  redisExporter:
+    enabled: false
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis-exporter:v1.44.0
