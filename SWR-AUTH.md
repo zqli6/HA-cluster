@@ -182,6 +182,10 @@ kubectl create secret docker-registry swr-auth -n ai \
   --docker-username='cn-southwest-2@HST3WBRU8484RY3AGAFX' \
   --docker-password='8eb15bd0873dc162d8be3057ba45653764d344d3926484c1bbf1e1836b2a01cd'
 
+# 2. 查看对应服务使用的SA
+kubectl get pod -n local-path-storage local-path-provisioner-5d76778c75-mkclc -o yaml | grep serviceAccountName
+# 一般SA账号默认为default，但可以根据获取的结果修改SA: default和namespace: ai
+
 # 2. 绑定到 ServiceAccount
 kubectl patch serviceaccount default -n ai \
   -p '{"imagePullSecrets": [{"name": "swr-auth"}]}'
