@@ -24,3 +24,12 @@ spec:
           limits:
             cpu: 1
             memory: 2Gi
+#NodePort指定
+  http:
+    service:
+      spec:
+        type: NodePort          # 1. 指定Service类型为NodePort
+        ports:
+          - port: 5601          # Service的端口
+            targetPort: 5601    # 容器内Kibana监听的端口
+            nodePort: 30850     # 2. 指定希望的NodePort端口号
