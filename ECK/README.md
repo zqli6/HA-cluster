@@ -176,6 +176,10 @@ kubectl get pods -n elastic-system
 # 小规模（全角色 3 节点）
 kubectl apply -f cr-data-only.yaml
 
+# 替换名称空间(例如ai空间),es的cr.yaml需明确写storageClassName，不能默认""
+cat cr-data-only.yaml | sed 's|namespace: <your-ns>|namespace: ai|g' |sed 's|storageClassName: ""|storageClassName: "sc-nfs"|g'| kubectl apply -f -
+```
+```
 # 中大规模（Master + Data 分离）
 kubectl apply -f cr.yaml
 ```
@@ -194,7 +198,7 @@ kubectl get secret elasticsearch-es-elastic-user -n <your-ns> \
 
 ```bash
 kubectl create secret generic elasticsearch-es-elastic-user -n <your-ns> \
-  --from-literal=elastic='YOUR_PASSWORD'
+  --from-literal=elastic='YOUR_PASSWORD' --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 ### 6. 验证
@@ -208,7 +212,14 @@ ES_PASS=$(kubectl get secret elasticsearch-es-elastic-user -n <your-ns> -o go-te
 kubectl exec elasticsearch-es-data-0 -n <your-ns> -- \
   curl -s -u "elastic:${ES_PASS}" http://localhost:9200/_cluster/health?pretty
 ```
+### 7. 部署kibana
+```
+# 部署
+kubectl apply -f kibana-cr.yaml
 
+# 指定名称空间
+cat kibana-cr.yaml | sed 's|namespace: <your-ns>|namespace: ai|g' | kubectl apply -f -
+```
 
 
 ## 规模选型与参数配置
