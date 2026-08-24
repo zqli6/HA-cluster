@@ -4,8 +4,10 @@ metadata:
   name: kibana
   namespace: <your-ns>
 spec:
-  version: 8.19.18
-  image: swr.cn-southwest-2.myhuaweicloud.com/zqli/docker.elastic.co/kibana/kibana:8.19.18
+  #version: 8.19.18
+  version: 7.17.9
+  #image: swr.cn-southwest-2.myhuaweicloud.com/zqli/docker.elastic.co/kibana/kibana:8.19.18
+  image: swr.cn-southwest-2.myhuaweicloud.com/zqli/docker.elastic.co/kibana/kibana:7.17.9
   count: 1
   elasticsearchRef:
     name: elasticsearch

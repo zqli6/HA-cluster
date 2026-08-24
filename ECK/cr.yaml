@@ -4,15 +4,14 @@ metadata:
   name: elasticsearch
   namespace: <your-ns>
 spec:
-  version: 8.19.18
+  #version: 8.19.18
+  version: 7.17.9
   #image: swr.cn-southwest-2.myhuaweicloud.com/zqli/elasticsearch-ik:8.19.18
-  # es:8版本完全取消type，不兼容，ik分词器构建方法见README
   image: swr.cn-southwest-2.myhuaweicloud.com/zqli/elasticsearch-ik:7.17.9
-  # 关闭https
   http:
     tls:
       selfSignedCertificate:
-        disabled: true 
+        disabled: true
   nodeSets:
   - name: master
     count: 3
