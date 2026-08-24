@@ -224,6 +224,7 @@ cat kibana-cr.yaml | sed 's|namespace: <your-ns>|namespace: ai|g' | kubectl appl
 1. 若kibana.yaml没有禁用tls且开启了nodeport访问`节点IP:nodeport`
 2. 若未开启nodeport，使用`kubectl port-forward --address 0.0.0.0 -n <your-ns> svc/kibana-kb-http 5601:5601`  
    访问 `执行命令节点IP:5601`
+3. 账号：`elastic`，密码：`kubectl get secret elasticsearch-es-elastic-user -n <your-ns> -o go-template='{{.data.elastic | base64decode}}'`
 
 
 ## 规模选型与参数配置
