@@ -220,6 +220,10 @@ kubectl apply -f kibana-cr.yaml
 # 指定名称空间
 cat kibana-cr.yaml | sed 's|namespace: <your-ns>|namespace: ai|g' | kubectl apply -f -
 ```
+### 8. 访问kibana  
+1. 若kibana.yaml没有禁用tls且开启了nodeport访问`节点IP:nodeport`
+2. 若未开启nodeport，使用`kubectl port-forward --address 0.0.0.0 -n <your-ns> svc/kibana-kb-http 5601:5601`  
+   访问 `执行命令节点IP:5601`
 
 
 ## 规模选型与参数配置
