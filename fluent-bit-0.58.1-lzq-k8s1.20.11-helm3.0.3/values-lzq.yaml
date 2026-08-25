@@ -1,0 +1,70 @@
+# LZQ environment overrides for Fluent Bit Helm Chart 0.58.1
+# Chart 0.58.1 appVersion: Fluent Bit 5.1.1
+
+testFramework:
+  enabled: false
+
+envFrom:
+  - secretRef:
+      name: fluent-bit-es
+
+image:
+  #repository: cr.fluentbit.io/fluent/fluent-bit
+  repository: swr.cn-southwest-2.myhuaweicloud.com/zqli/cr.fluentbit.io/fluent/fluent-bit
+  tag: "5.1.1"
+  pullPolicy: IfNotPresent
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+tolerations:
+  - operator: Exists
+
+rbac:
+  create: true
+
+serviceAccount:
+  create: true
+
+config:
+  inputs: |
+    [INPUT]
+        Name              tail
+        Path              /var/log/containers/*.log
+        multiline.parser  docker, cri
+        Tag               kube.*
+        Mem_Buf_Limit     5MB
+        Skip_Long_Lines   On
+        Refresh_Interval  10
+
+  filters: |
+    [FILTER]
+        Name                kubernetes
+        Match               kube.*
+        Kube_URL            https://kubernetes.default.svc:443
+        Kube_CA_File        /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        Kube_Token_File     /var/run/secrets/kubernetes.io/serviceaccount/token
+        Merge_Log           On
+        K8S-Logging.Parser  On
+        K8S-Logging.Exclude On
+
+  outputs: |
+    [OUTPUT]
+        Name              es
+        Match             *
+        Host              elasticsearch-es-http.ai.svc.cluster.local
+        Port              9200
+        HTTP_User         elastic
+        HTTP_Passwd       ${ES_PASSWORD}
+        Logstash_Format   On
+        Logstash_Prefix   k8s-logs
+        Suppress_Type_Name On
+        tls               Off
+        Retry_Limit       3
+
+  customParsers: ""
