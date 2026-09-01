@@ -34,8 +34,6 @@ spec:
             targetPort: 5601    # 容器内Kibana监听的端口
             nodePort: 30850     # 2. 指定希望的NodePort端口号
 # 是否禁用https
-spec:
-  http:
     tls:
-      selfSigned:
+      selfSignedCertificate:
         disabled: false   # 禁用自签名证书
