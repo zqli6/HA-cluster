@@ -27,7 +27,7 @@ spec:
             storage: 10Gi
   redisExporter:
     enabled: false
-    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis-exporter:v1.44.0
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/quay.io/opstree/redis-exporter:v1.44.0
 ---
 apiVersion: redis.redis.opstreelabs.in/v1beta2
 kind: RedisSentinel
@@ -36,7 +36,7 @@ metadata:
 spec:
   clusterSize: 3
   kubernetesConfig:
-    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis-sentinel:v7.2.13
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/quay.io/opstree/redis-sentinel:v7.2.13
     imagePullPolicy: IfNotPresent
     resources:
       requests:
@@ -55,4 +55,4 @@ spec:
     downAfterMilliseconds: "5000"
   redisExporter:
     enabled: false
-    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/redis-exporter:v1.44.0
+    image: swr.cn-southwest-2.myhuaweicloud.com/zqli/quay.io/opstree/redis-exporter:v1.44.0
