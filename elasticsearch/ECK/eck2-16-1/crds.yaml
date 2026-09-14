@@ -3,11 +3,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: agents.agent.k8s.elastic.co
 spec:
   group: agent.k8s.elastic.co
@@ -93,12 +94,7 @@ spec:
                     description: DaemonSetUpdateStrategy is a struct used to control the update strategy for a DaemonSet.
                     properties:
                       rollingUpdate:
-                        description: |-
-                          Rolling update config params. Present only if type = "RollingUpdate".
-                          ---
-                          TODO: Update this to follow our convention for oneOf, whatever we decide it
-                          to be. Same as Deployment `strategy.rollingUpdate`.
-                          See https://github.com/kubernetes/kubernetes/issues/35345
+                        description: Rolling update config params. Present only if type = "RollingUpdate".
                         properties:
                           maxSurge:
                             anyOf:
@@ -169,9 +165,6 @@ spec:
                         description: |-
                           Rolling update config params. Present only if DeploymentStrategyType =
                           RollingUpdate.
-                          ---
-                          TODO: Update this to follow our convention for oneOf, whatever we decide it
-                          to be.
                         properties:
                           maxSurge:
                             anyOf:
@@ -233,7 +226,8 @@ spec:
                         - `url`: the URL to reach the Elastic resource
                         - `username`: the username of the user to be authenticated to the Elastic resource
                         - `password`: the password of the user to be authenticated to the Elastic resource
-                        - `ca.crt`: the CA certificate in PEM format (optional).
+                        - `ca.crt`: the CA certificate in PEM format (optional)
+                        - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                         This field cannot be used in combination with the other fields name, namespace or serviceName.
                       type: string
                     serviceName:
@@ -265,7 +259,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -355,7 +350,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -374,6 +368,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -434,7 +429,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -489,6 +483,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -503,16 +498,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -616,6 +608,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -644,7 +646,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -697,7 +698,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -851,6 +853,7 @@ spec:
                               items:
                                 type: string
                               type: array
+                              x-kubernetes-list-type: atomic
                             dataSource:
                               description: |-
                                 dataSource field can be used to specify either:
@@ -987,11 +990,13 @@ spec:
                                         items:
                                           type: string
                                         type: array
+                                        x-kubernetes-list-type: atomic
                                     required:
                                     - key
                                     - operator
                                     type: object
                                   type: array
+                                  x-kubernetes-list-type: atomic
                                 matchLabels:
                                   additionalProperties:
                                     type: string
@@ -1019,8 +1024,8 @@ spec:
                                 If the resource referred to by volumeAttributesClass does not exist, this PersistentVolumeClaim will be
                                 set to a Pending state, as reflected by the modifyVolumeStatus field, until such as a resource
                                 exists.
-                                More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#volumeattributesclass
-                                (Alpha) Using this field requires the VolumeAttributesClass feature gate to be enabled.
+                                More info: https://kubernetes.io/docs/concepts/storage/volume-attributes-classes/
+                                (Beta) Using this field requires the VolumeAttributesClass feature gate to be enabled (off by default).
                               type: string
                             volumeMode:
                               description: |-
@@ -1090,11 +1095,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: apmservers.apm.k8s.elastic.co
 spec:
   group: apm.k8s.elastic.co
@@ -1173,7 +1179,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -1263,7 +1270,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -1282,6 +1288,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -1342,7 +1349,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -1397,6 +1403,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -1411,16 +1418,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -1524,6 +1528,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -1552,7 +1566,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -1605,7 +1618,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -1858,7 +1872,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -1877,6 +1890,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -1937,7 +1951,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -1992,6 +2005,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -2006,16 +2020,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -2119,6 +2130,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -2147,7 +2168,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -2259,11 +2279,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: beats.beat.k8s.elastic.co
 spec:
   group: beat.k8s.elastic.co
@@ -2353,12 +2374,7 @@ spec:
                     description: DaemonSetUpdateStrategy is a struct used to control the update strategy for a DaemonSet.
                     properties:
                       rollingUpdate:
-                        description: |-
-                          Rolling update config params. Present only if type = "RollingUpdate".
-                          ---
-                          TODO: Update this to follow our convention for oneOf, whatever we decide it
-                          to be. Same as Deployment `strategy.rollingUpdate`.
-                          See https://github.com/kubernetes/kubernetes/issues/35345
+                        description: Rolling update config params. Present only if type = "RollingUpdate".
                         properties:
                           maxSurge:
                             anyOf:
@@ -2429,9 +2445,6 @@ spec:
                         description: |-
                           Rolling update config params. Present only if DeploymentStrategyType =
                           RollingUpdate.
-                          ---
-                          TODO: Update this to follow our convention for oneOf, whatever we decide it
-                          to be.
                         properties:
                           maxSurge:
                             anyOf:
@@ -2488,7 +2501,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -2519,7 +2533,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -2560,7 +2575,8 @@ spec:
                                 - `url`: the URL to reach the Elastic resource
                                 - `username`: the username of the user to be authenticated to the Elastic resource
                                 - `password`: the password of the user to be authenticated to the Elastic resource
-                                - `ca.crt`: the CA certificate in PEM format (optional).
+                                - `ca.crt`: the CA certificate in PEM format (optional)
+                                - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                                 This field cannot be used in combination with the other fields name, namespace or serviceName.
                               type: string
                             serviceName:
@@ -2597,7 +2613,8 @@ spec:
                                 - `url`: the URL to reach the Elastic resource
                                 - `username`: the username of the user to be authenticated to the Elastic resource
                                 - `password`: the password of the user to be authenticated to the Elastic resource
-                                - `ca.crt`: the CA certificate in PEM format (optional).
+                                - `ca.crt`: the CA certificate in PEM format (optional)
+                                - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                                 This field cannot be used in combination with the other fields name, namespace or serviceName.
                               type: string
                             serviceName:
@@ -2719,11 +2736,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: elasticmapsservers.maps.k8s.elastic.co
 spec:
   group: maps.k8s.elastic.co
@@ -2811,7 +2829,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -2901,7 +2920,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -2920,6 +2938,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -2980,7 +2999,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -3035,6 +3053,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -3049,16 +3068,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -3162,6 +3178,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -3190,7 +3216,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -3293,11 +3318,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: elasticsearchautoscalers.autoscaling.k8s.elastic.co
 spec:
   group: autoscaling.k8s.elastic.co
@@ -3499,6 +3525,7 @@ spec:
                 description: PollingPeriod is the period at which to synchronize with the Elasticsearch autoscaling API.
                 type: string
             required:
+            - elasticsearchRef
             - policies
             type: object
           status:
@@ -3612,11 +3639,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: elasticsearches.elasticsearch.k8s.elastic.co
 spec:
   group: elasticsearch.k8s.elastic.co
@@ -3677,6 +3705,9 @@ spec:
               auth:
                 description: Auth contains user authentication and authorization security settings for Elasticsearch.
                 properties:
+                  disableElasticUser:
+                    description: DisableElasticUser disables the default elastic user that is created by ECK.
+                    type: boolean
                   fileRealm:
                     description: FileRealm to propagate to the Elasticsearch cluster.
                     items:
@@ -3778,7 +3809,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -3797,6 +3827,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -3857,7 +3888,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -3912,6 +3942,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -3926,16 +3957,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -4039,6 +4067,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -4067,7 +4105,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -4134,7 +4171,8 @@ spec:
                                 - `url`: the URL to reach the Elastic resource
                                 - `username`: the username of the user to be authenticated to the Elastic resource
                                 - `password`: the password of the user to be authenticated to the Elastic resource
-                                - `ca.crt`: the CA certificate in PEM format (optional).
+                                - `ca.crt`: the CA certificate in PEM format (optional)
+                                - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                                 This field cannot be used in combination with the other fields name, namespace or serviceName.
                               type: string
                             serviceName:
@@ -4171,7 +4209,8 @@ spec:
                                 - `url`: the URL to reach the Elastic resource
                                 - `username`: the username of the user to be authenticated to the Elastic resource
                                 - `password`: the password of the user to be authenticated to the Elastic resource
-                                - `ca.crt`: the CA certificate in PEM format (optional).
+                                - `ca.crt`: the CA certificate in PEM format (optional)
+                                - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                                 This field cannot be used in combination with the other fields name, namespace or serviceName.
                               type: string
                             serviceName:
@@ -4265,6 +4304,7 @@ spec:
                                 items:
                                   type: string
                                 type: array
+                                x-kubernetes-list-type: atomic
                               dataSource:
                                 description: |-
                                   dataSource field can be used to specify either:
@@ -4401,11 +4441,13 @@ spec:
                                           items:
                                             type: string
                                           type: array
+                                          x-kubernetes-list-type: atomic
                                       required:
                                       - key
                                       - operator
                                       type: object
                                     type: array
+                                    x-kubernetes-list-type: atomic
                                   matchLabels:
                                     additionalProperties:
                                       type: string
@@ -4433,8 +4475,8 @@ spec:
                                   If the resource referred to by volumeAttributesClass does not exist, this PersistentVolumeClaim will be
                                   set to a Pending state, as reflected by the modifyVolumeStatus field, until such as a resource
                                   exists.
-                                  More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#volumeattributesclass
-                                  (Alpha) Using this field requires the VolumeAttributesClass feature gate to be enabled.
+                                  More info: https://kubernetes.io/docs/concepts/storage/volume-attributes-classes/
+                                  (Beta) Using this field requires the VolumeAttributesClass feature gate to be enabled (off by default).
                                 type: string
                               volumeMode:
                                 description: |-
@@ -4535,11 +4577,13 @@ spec:
                                   items:
                                     type: string
                                   type: array
+                                  x-kubernetes-list-type: atomic
                               required:
                               - key
                               - operator
                               type: object
                             type: array
+                            x-kubernetes-list-type: atomic
                           matchLabels:
                             additionalProperties:
                               type: string
@@ -4556,17 +4600,14 @@ spec:
                           should be considered for eviction. Current implementation considers healthy pods,
                           as pods that have status.conditions item with type="Ready",status="True".
 
-
                           Valid policies are IfHealthyBudget and AlwaysAllow.
                           If no policy is specified, the default behavior will be used,
                           which corresponds to the IfHealthyBudget policy.
-
 
                           IfHealthyBudget policy means that running pods (status.phase="Running"),
                           but not yet healthy can be evicted only if the guarded application is not
                           disrupted (status.currentHealthy is at least equal to status.desiredHealthy).
                           Healthy pods will be subject to the PDB for eviction.
-
 
                           AlwaysAllow policy means that all running pods (status.phase="Running"),
                           but not yet healthy are considered disrupted and can be evicted regardless
@@ -4574,22 +4615,75 @@ spec:
                           pods of a disrupted application might not get a chance to become healthy.
                           Healthy pods will be subject to the PDB for eviction.
 
-
                           Additional policies may be added in the future.
                           Clients making eviction decisions should disallow eviction of unhealthy pods
                           if they encounter an unrecognized policy in this field.
-
 
                           This field is beta-level. The eviction API uses this field when
                           the feature gate PDBUnhealthyPodEvictionPolicy is enabled (enabled by default).
                         type: string
                     type: object
                 type: object
+              remoteClusterServer:
+                description: |-
+                  RemoteClusterServer specifies if the remote cluster server should be enabled.
+                  This must be enabled if this cluster is a remote cluster which is expected to be accessed using API key authentication.
+                properties:
+                  enabled:
+                    type: boolean
+                type: object
               remoteClusters:
                 description: RemoteClusters enables you to establish uni-directional connections to a remote Elasticsearch cluster.
                 items:
                   description: RemoteCluster declares a remote Elasticsearch cluster connection.
                   properties:
+                    apiKey:
+                      description: 'APIKey can be used to enable remote cluster access using Cross-Cluster API keys: https://www.elastic.co/guide/en/elasticsearch/reference/current/security-api-create-cross-cluster-api-key.html'
+                      properties:
+                        access:
+                          description: Access is the name of the API Key. It is automatically generated if not set or empty.
+                          properties:
+                            replication:
+                              properties:
+                                names:
+                                  items:
+                                    type: string
+                                  type: array
+                              required:
+                              - names
+                              type: object
+                            search:
+                              properties:
+                                allow_restricted_indices:
+                                  type: boolean
+                                field_security:
+                                  properties:
+                                    except:
+                                      items:
+                                        type: string
+                                      type: array
+                                    grant:
+                                      items:
+                                        type: string
+                                      type: array
+                                  required:
+                                  - except
+                                  - grant
+                                  type: object
+                                names:
+                                  items:
+                                    type: string
+                                  type: array
+                                query:
+                                  type: object
+                                  x-kubernetes-preserve-unknown-fields: true
+                              required:
+                              - names
+                              type: object
+                          type: object
+                      required:
+                      - access
+                      type: object
                     elasticsearchRef:
                       description: ElasticsearchRef is a reference to an Elasticsearch cluster running within the same k8s cluster.
                       properties:
@@ -4737,7 +4831,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -4756,6 +4849,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -4816,7 +4910,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -4871,6 +4964,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -4885,16 +4979,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -4998,6 +5089,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -5028,7 +5129,6 @@ spec:
                           and private key for generating node certificates.
                           The referenced secret should contain the following:
 
-
                           - `ca.crt`: The CA certificate in PEM format.
                           - `ca.key`: The private key for the CA certificate in PEM format.
                         properties:
@@ -5051,6 +5151,13 @@ spec:
                           extension of each Elasticsearch node's transport TLS certificate.
                           Example: if set to "node.cluster.local", the generated certificate will have its otherName set to "<pod_name>.node.cluster.local".
                         type: string
+                      selfSignedCertificates:
+                        description: SelfSignedCertificates allows configuring the self-signed certificate generated by the operator.
+                        properties:
+                          disabled:
+                            description: Disabled indicates that provisioning of the self-signed certificates should be disabled.
+                            type: boolean
+                        type: object
                       subjectAltNames:
                         description: SubjectAlternativeNames is a list of SANs to include in the generated node transport TLS certificates.
                         items:
@@ -5402,7 +5509,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -5421,6 +5527,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -5481,7 +5588,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -5536,6 +5642,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -5550,16 +5657,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -5663,6 +5767,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -5691,7 +5805,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -5804,6 +5917,7 @@ spec:
                                 items:
                                   type: string
                                 type: array
+                                x-kubernetes-list-type: atomic
                               dataSource:
                                 description: |-
                                   dataSource field can be used to specify either:
@@ -5940,11 +6054,13 @@ spec:
                                           items:
                                             type: string
                                           type: array
+                                          x-kubernetes-list-type: atomic
                                       required:
                                       - key
                                       - operator
                                       type: object
                                     type: array
+                                    x-kubernetes-list-type: atomic
                                   matchLabels:
                                     additionalProperties:
                                       type: string
@@ -5972,8 +6088,8 @@ spec:
                                   If the resource referred to by volumeAttributesClass does not exist, this PersistentVolumeClaim will be
                                   set to a Pending state, as reflected by the modifyVolumeStatus field, until such as a resource
                                   exists.
-                                  More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#volumeattributesclass
-                                  (Alpha) Using this field requires the VolumeAttributesClass feature gate to be enabled.
+                                  More info: https://kubernetes.io/docs/concepts/storage/volume-attributes-classes/
+                                  (Beta) Using this field requires the VolumeAttributesClass feature gate to be enabled (off by default).
                                 type: string
                               volumeMode:
                                 description: |-
@@ -6075,11 +6191,13 @@ spec:
                                   items:
                                     type: string
                                   type: array
+                                  x-kubernetes-list-type: atomic
                               required:
                               - key
                               - operator
                               type: object
                             type: array
+                            x-kubernetes-list-type: atomic
                           matchLabels:
                             additionalProperties:
                               type: string
@@ -6096,17 +6214,14 @@ spec:
                           should be considered for eviction. Current implementation considers healthy pods,
                           as pods that have status.conditions item with type="Ready",status="True".
 
-
                           Valid policies are IfHealthyBudget and AlwaysAllow.
                           If no policy is specified, the default behavior will be used,
                           which corresponds to the IfHealthyBudget policy.
-
 
                           IfHealthyBudget policy means that running pods (status.phase="Running"),
                           but not yet healthy can be evicted only if the guarded application is not
                           disrupted (status.currentHealthy is at least equal to status.desiredHealthy).
                           Healthy pods will be subject to the PDB for eviction.
-
 
                           AlwaysAllow policy means that all running pods (status.phase="Running"),
                           but not yet healthy are considered disrupted and can be evicted regardless
@@ -6114,11 +6229,9 @@ spec:
                           pods of a disrupted application might not get a chance to become healthy.
                           Healthy pods will be subject to the PDB for eviction.
 
-
                           Additional policies may be added in the future.
                           Clients making eviction decisions should disallow eviction of unhealthy pods
                           if they encounter an unrecognized policy in this field.
-
 
                           This field is beta-level. The eviction API uses this field when
                           the feature gate PDBUnhealthyPodEvictionPolicy is enabled (enabled by default).
@@ -6216,11 +6329,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: enterprisesearches.enterprisesearch.k8s.elastic.co
 spec:
   group: enterprisesearch.k8s.elastic.co
@@ -6308,7 +6422,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -6398,7 +6513,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -6417,6 +6531,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -6477,7 +6592,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -6532,6 +6646,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -6546,16 +6661,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -6659,6 +6771,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -6687,7 +6809,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -6860,7 +6981,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -6950,7 +7072,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -6969,6 +7090,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -7029,7 +7151,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -7084,6 +7205,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -7098,16 +7220,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -7211,6 +7330,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -7239,7 +7368,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -7329,11 +7457,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: kibanas.kibana.k8s.elastic.co
 spec:
   group: kibana.k8s.elastic.co
@@ -7412,7 +7541,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -7440,7 +7570,8 @@ spec:
                       - `url`: the URL to reach the Elastic resource
                       - `username`: the username of the user to be authenticated to the Elastic resource
                       - `password`: the password of the user to be authenticated to the Elastic resource
-                      - `ca.crt`: the CA certificate in PEM format (optional).
+                      - `ca.crt`: the CA certificate in PEM format (optional)
+                      - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                       This field cannot be used in combination with the other fields name, namespace or serviceName.
                     type: string
                   serviceName:
@@ -7530,7 +7661,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -7549,6 +7679,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -7609,7 +7740,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -7664,6 +7794,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -7678,16 +7809,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -7791,6 +7919,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -7819,7 +7957,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -7886,7 +8023,8 @@ spec:
                                 - `url`: the URL to reach the Elastic resource
                                 - `username`: the username of the user to be authenticated to the Elastic resource
                                 - `password`: the password of the user to be authenticated to the Elastic resource
-                                - `ca.crt`: the CA certificate in PEM format (optional).
+                                - `ca.crt`: the CA certificate in PEM format (optional)
+                                - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                                 This field cannot be used in combination with the other fields name, namespace or serviceName.
                               type: string
                             serviceName:
@@ -7923,7 +8061,8 @@ spec:
                                 - `url`: the URL to reach the Elastic resource
                                 - `username`: the username of the user to be authenticated to the Elastic resource
                                 - `password`: the password of the user to be authenticated to the Elastic resource
-                                - `ca.crt`: the CA certificate in PEM format (optional).
+                                - `ca.crt`: the CA certificate in PEM format (optional)
+                                - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                                 This field cannot be used in combination with the other fields name, namespace or serviceName.
                               type: string
                             serviceName:
@@ -8184,7 +8323,6 @@ spec:
                               clients must ensure that clusterIPs[0] and clusterIP have the same
                               value.
 
-
                               This field may hold a maximum of two entries (dual-stack IPs, in either order).
                               These IPs must correspond to the values of the ipFamilies field. Both
                               clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -8203,6 +8341,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           externalName:
                             description: |-
                               externalName is the external reference that discovery mechanisms will
@@ -8263,7 +8402,6 @@ spec:
                               NodePort, and LoadBalancer, and does apply to "headless" services.
                               This field will be wiped when updating a Service to type ExternalName.
 
-
                               This field may hold a maximum of two entries (dual-stack families, in
                               either order).  These families must correspond to the values of the
                               clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -8318,6 +8456,7 @@ spec:
                             items:
                               type: string
                             type: array
+                            x-kubernetes-list-type: atomic
                           ports:
                             description: |-
                               The list of ports that are exposed by this service.
@@ -8332,16 +8471,13 @@ spec:
                                     This field follows standard Kubernetes label syntax.
                                     Valid values are either:
 
-
                                     * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                     RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                     * Kubernetes-defined prefixed names:
                                       * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                       * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                       * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                     * Other protocols should use implementation-defined prefixed names such as
                                     mycompany.com/my-custom-protocol.
@@ -8445,6 +8581,16 @@ spec:
                                     type: integer
                                 type: object
                             type: object
+                          trafficDistribution:
+                            description: |-
+                              TrafficDistribution offers a way to express preferences for how traffic is
+                              distributed to Service endpoints. Implementations can use this field as a
+                              hint, but are not required to guarantee strict adherence. If the field is
+                              not set, the implementation will apply its default routing strategy. If set
+                              to "PreferClose", implementations should prioritize endpoints that are
+                              topologically close (e.g., same zone).
+                              This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                            type: string
                           type:
                             description: |-
                               type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -8473,7 +8619,6 @@ spec:
                         description: |-
                           Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                           The referenced secret should contain the following:
-
 
                           - `ca.crt`: The certificate authority (optional).
                           - `tls.crt`: The certificate (or a chain).
@@ -8579,11 +8724,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: logstashes.logstash.k8s.elastic.co
 spec:
   group: logstash.k8s.elastic.co
@@ -8684,7 +8830,8 @@ spec:
                         - `url`: the URL to reach the Elastic resource
                         - `username`: the username of the user to be authenticated to the Elastic resource
                         - `password`: the password of the user to be authenticated to the Elastic resource
-                        - `ca.crt`: the CA certificate in PEM format (optional).
+                        - `ca.crt`: the CA certificate in PEM format (optional)
+                        - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                         This field cannot be used in combination with the other fields name, namespace or serviceName.
                       type: string
                     serviceName:
@@ -8693,6 +8840,8 @@ spec:
                         object. It has to be in the same namespace as the referenced resource. If left empty, the default HTTP service of
                         the referenced resource is used.
                       type: string
+                  required:
+                  - clusterName
                   type: object
                 type: array
               image:
@@ -8729,7 +8878,8 @@ spec:
                                 - `url`: the URL to reach the Elastic resource
                                 - `username`: the username of the user to be authenticated to the Elastic resource
                                 - `password`: the password of the user to be authenticated to the Elastic resource
-                                - `ca.crt`: the CA certificate in PEM format (optional).
+                                - `ca.crt`: the CA certificate in PEM format (optional)
+                                - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                                 This field cannot be used in combination with the other fields name, namespace or serviceName.
                               type: string
                             serviceName:
@@ -8766,7 +8916,8 @@ spec:
                                 - `url`: the URL to reach the Elastic resource
                                 - `username`: the username of the user to be authenticated to the Elastic resource
                                 - `password`: the password of the user to be authenticated to the Elastic resource
-                                - `ca.crt`: the CA certificate in PEM format (optional).
+                                - `ca.crt`: the CA certificate in PEM format (optional)
+                                - `api-key`: the key to authenticate against the Elastic resource instead of a username and password (supported only for `elasticsearchRefs` in AgentSpec and in BeatSpec)
                                 This field cannot be used in combination with the other fields name, namespace or serviceName.
                               type: string
                             serviceName:
@@ -8929,7 +9080,6 @@ spec:
                                 clients must ensure that clusterIPs[0] and clusterIP have the same
                                 value.
 
-
                                 This field may hold a maximum of two entries (dual-stack IPs, in either order).
                                 These IPs must correspond to the values of the ipFamilies field. Both
                                 clusterIPs and ipFamilies are governed by the ipFamilyPolicy field.
@@ -8948,6 +9098,7 @@ spec:
                               items:
                                 type: string
                               type: array
+                              x-kubernetes-list-type: atomic
                             externalName:
                               description: |-
                                 externalName is the external reference that discovery mechanisms will
@@ -9008,7 +9159,6 @@ spec:
                                 NodePort, and LoadBalancer, and does apply to "headless" services.
                                 This field will be wiped when updating a Service to type ExternalName.
 
-
                                 This field may hold a maximum of two entries (dual-stack families, in
                                 either order).  These families must correspond to the values of the
                                 clusterIPs field, if specified. Both clusterIPs and ipFamilies are
@@ -9063,6 +9213,7 @@ spec:
                               items:
                                 type: string
                               type: array
+                              x-kubernetes-list-type: atomic
                             ports:
                               description: |-
                                 The list of ports that are exposed by this service.
@@ -9077,16 +9228,13 @@ spec:
                                       This field follows standard Kubernetes label syntax.
                                       Valid values are either:
 
-
                                       * Un-prefixed protocol names - reserved for IANA standard service names (as per
                                       RFC-6335 and https://www.iana.org/assignments/service-names).
-
 
                                       * Kubernetes-defined prefixed names:
                                         * 'kubernetes.io/h2c' - HTTP/2 prior knowledge over cleartext as described in https://www.rfc-editor.org/rfc/rfc9113.html#name-starting-http-2-with-prior-
                                         * 'kubernetes.io/ws'  - WebSocket over cleartext as described in https://www.rfc-editor.org/rfc/rfc6455
                                         * 'kubernetes.io/wss' - WebSocket over TLS as described in https://www.rfc-editor.org/rfc/rfc6455
-
 
                                       * Other protocols should use implementation-defined prefixed names such as
                                       mycompany.com/my-custom-protocol.
@@ -9190,6 +9338,16 @@ spec:
                                       type: integer
                                   type: object
                               type: object
+                            trafficDistribution:
+                              description: |-
+                                TrafficDistribution offers a way to express preferences for how traffic is
+                                distributed to Service endpoints. Implementations can use this field as a
+                                hint, but are not required to guarantee strict adherence. If the field is
+                                not set, the implementation will apply its default routing strategy. If set
+                                to "PreferClose", implementations should prioritize endpoints that are
+                                topologically close (e.g., same zone).
+                                This is an alpha field and requires enabling ServiceTrafficDistribution feature.
+                              type: string
                             type:
                               description: |-
                                 type determines how the Service is exposed. Defaults to ClusterIP. Valid
@@ -9218,7 +9376,6 @@ spec:
                           description: |-
                             Certificate is a reference to a Kubernetes secret that contains the certificate and private key for enabling TLS.
                             The referenced secret should contain the following:
-
 
                             - `ca.crt`: The certificate authority (optional).
                             - `tls.crt`: The certificate (or a chain).
@@ -9345,6 +9502,7 @@ spec:
                           items:
                             type: string
                           type: array
+                          x-kubernetes-list-type: atomic
                         dataSource:
                           description: |-
                             dataSource field can be used to specify either:
@@ -9481,11 +9639,13 @@ spec:
                                     items:
                                       type: string
                                     type: array
+                                    x-kubernetes-list-type: atomic
                                 required:
                                 - key
                                 - operator
                                 type: object
                               type: array
+                              x-kubernetes-list-type: atomic
                             matchLabels:
                               additionalProperties:
                                 type: string
@@ -9513,8 +9673,8 @@ spec:
                             If the resource referred to by volumeAttributesClass does not exist, this PersistentVolumeClaim will be
                             set to a Pending state, as reflected by the modifyVolumeStatus field, until such as a resource
                             exists.
-                            More info: https://kubernetes.io/docs/concepts/storage/persistent-volumes#volumeattributesclass
-                            (Alpha) Using this field requires the VolumeAttributesClass feature gate to be enabled.
+                            More info: https://kubernetes.io/docs/concepts/storage/volume-attributes-classes/
+                            (Beta) Using this field requires the VolumeAttributesClass feature gate to be enabled (off by default).
                           type: string
                         volumeMode:
                           description: |-
@@ -9538,6 +9698,7 @@ spec:
                           items:
                             type: string
                           type: array
+                          x-kubernetes-list-type: atomic
                         allocatedResourceStatuses:
                           additionalProperties:
                             description: |-
@@ -9545,7 +9706,7 @@ spec:
                               that it does not recognizes, then it should ignore that update and let other controllers
                               handle it.
                             type: string
-                          description: "allocatedResourceStatuses stores status of resource being resized for the given PVC.\nKey names follow standard Kubernetes label syntax. Valid values are either:\n\t* Un-prefixed keys:\n\t\t- storage - the capacity of the volume.\n\t* Custom resources must use implementation-defined prefixed names such as \"example.com/my-custom-resource\"\nApart from above values - keys that are unprefixed or have kubernetes.io prefix are considered\nreserved and hence may not be used.\n\n\nClaimResourceStatus can be in any of following states:\n\t- ControllerResizeInProgress:\n\t\tState set when resize controller starts resizing the volume in control-plane.\n\t- ControllerResizeFailed:\n\t\tState set when resize has failed in resize controller with a terminal error.\n\t- NodeResizePending:\n\t\tState set when resize controller has finished resizing the volume but further resizing of\n\t\tvolume is needed on the node.\n\t- NodeResizeInProgress:\n\t\tState set when kubelet starts resizing the volume.\n\t- NodeResizeFailed:\n\t\tState set when resizing has failed in kubelet with a terminal error. Transient errors don't set\n\t\tNodeResizeFailed.\nFor example: if expanding a PVC for more capacity - this field can be one of the following states:\n\t- pvc.status.allocatedResourceStatus['storage'] = \"ControllerResizeInProgress\"\n     - pvc.status.allocatedResourceStatus['storage'] = \"ControllerResizeFailed\"\n     - pvc.status.allocatedResourceStatus['storage'] = \"NodeResizePending\"\n     - pvc.status.allocatedResourceStatus['storage'] = \"NodeResizeInProgress\"\n     - pvc.status.allocatedResourceStatus['storage'] = \"NodeResizeFailed\"\nWhen this field is not set, it means that no resize operation is in progress for the given PVC.\n\n\nA controller that receives PVC update with previously unknown resourceName or ClaimResourceStatus\nshould ignore the update for the purpose it was designed. For example - a controller that\nonly is responsible for resizing capacity of the volume, should ignore PVC updates that change other valid\nresources associated with PVC.\n\n\nThis is an alpha field and requires enabling RecoverVolumeExpansionFailure feature."
+                          description: "allocatedResourceStatuses stores status of resource being resized for the given PVC.\nKey names follow standard Kubernetes label syntax. Valid values are either:\n\t* Un-prefixed keys:\n\t\t- storage - the capacity of the volume.\n\t* Custom resources must use implementation-defined prefixed names such as \"example.com/my-custom-resource\"\nApart from above values - keys that are unprefixed or have kubernetes.io prefix are considered\nreserved and hence may not be used.\n\nClaimResourceStatus can be in any of following states:\n\t- ControllerResizeInProgress:\n\t\tState set when resize controller starts resizing the volume in control-plane.\n\t- ControllerResizeFailed:\n\t\tState set when resize has failed in resize controller with a terminal error.\n\t- NodeResizePending:\n\t\tState set when resize controller has finished resizing the volume but further resizing of\n\t\tvolume is needed on the node.\n\t- NodeResizeInProgress:\n\t\tState set when kubelet starts resizing the volume.\n\t- NodeResizeFailed:\n\t\tState set when resizing has failed in kubelet with a terminal error. Transient errors don't set\n\t\tNodeResizeFailed.\nFor example: if expanding a PVC for more capacity - this field can be one of the following states:\n\t- pvc.status.allocatedResourceStatus['storage'] = \"ControllerResizeInProgress\"\n     - pvc.status.allocatedResourceStatus['storage'] = \"ControllerResizeFailed\"\n     - pvc.status.allocatedResourceStatus['storage'] = \"NodeResizePending\"\n     - pvc.status.allocatedResourceStatus['storage'] = \"NodeResizeInProgress\"\n     - pvc.status.allocatedResourceStatus['storage'] = \"NodeResizeFailed\"\nWhen this field is not set, it means that no resize operation is in progress for the given PVC.\n\nA controller that receives PVC update with previously unknown resourceName or ClaimResourceStatus\nshould ignore the update for the purpose it was designed. For example - a controller that\nonly is responsible for resizing capacity of the volume, should ignore PVC updates that change other valid\nresources associated with PVC.\n\nThis is an alpha field and requires enabling RecoverVolumeExpansionFailure feature."
                           type: object
                           x-kubernetes-map-type: granular
                         allocatedResources:
@@ -9555,7 +9716,7 @@ spec:
                             - type: string
                             pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                             x-kubernetes-int-or-string: true
-                          description: "allocatedResources tracks the resources allocated to a PVC including its capacity.\nKey names follow standard Kubernetes label syntax. Valid values are either:\n\t* Un-prefixed keys:\n\t\t- storage - the capacity of the volume.\n\t* Custom resources must use implementation-defined prefixed names such as \"example.com/my-custom-resource\"\nApart from above values - keys that are unprefixed or have kubernetes.io prefix are considered\nreserved and hence may not be used.\n\n\nCapacity reported here may be larger than the actual capacity when a volume expansion operation\nis requested.\nFor storage quota, the larger value from allocatedResources and PVC.spec.resources is used.\nIf allocatedResources is not set, PVC.spec.resources alone is used for quota calculation.\nIf a volume expansion capacity request is lowered, allocatedResources is only\nlowered if there are no expansion operations in progress and if the actual volume capacity\nis equal or lower than the requested capacity.\n\n\nA controller that receives PVC update with previously unknown resourceName\nshould ignore the update for the purpose it was designed. For example - a controller that\nonly is responsible for resizing capacity of the volume, should ignore PVC updates that change other valid\nresources associated with PVC.\n\n\nThis is an alpha field and requires enabling RecoverVolumeExpansionFailure feature."
+                          description: "allocatedResources tracks the resources allocated to a PVC including its capacity.\nKey names follow standard Kubernetes label syntax. Valid values are either:\n\t* Un-prefixed keys:\n\t\t- storage - the capacity of the volume.\n\t* Custom resources must use implementation-defined prefixed names such as \"example.com/my-custom-resource\"\nApart from above values - keys that are unprefixed or have kubernetes.io prefix are considered\nreserved and hence may not be used.\n\nCapacity reported here may be larger than the actual capacity when a volume expansion operation\nis requested.\nFor storage quota, the larger value from allocatedResources and PVC.spec.resources is used.\nIf allocatedResources is not set, PVC.spec.resources alone is used for quota calculation.\nIf a volume expansion capacity request is lowered, allocatedResources is only\nlowered if there are no expansion operations in progress and if the actual volume capacity\nis equal or lower than the requested capacity.\n\nA controller that receives PVC update with previously unknown resourceName\nshould ignore the update for the purpose it was designed. For example - a controller that\nonly is responsible for resizing capacity of the volume, should ignore PVC updates that change other valid\nresources associated with PVC.\n\nThis is an alpha field and requires enabling RecoverVolumeExpansionFailure feature."
                           type: object
                         capacity:
                           additionalProperties:
@@ -9569,7 +9730,7 @@ spec:
                         conditions:
                           description: |-
                             conditions is the current Condition of persistent volume claim. If underlying persistent volume is being
-                            resized then the Condition will be set to 'ResizeStarted'.
+                            resized then the Condition will be set to 'Resizing'.
                           items:
                             description: PersistentVolumeClaimCondition contains details about state of pvc
                             properties:
@@ -9587,30 +9748,42 @@ spec:
                               reason:
                                 description: |-
                                   reason is a unique, this should be a short, machine understandable string that gives the reason
-                                  for condition's last transition. If it reports "ResizeStarted" that means the underlying
+                                  for condition's last transition. If it reports "Resizing" that means the underlying
                                   persistent volume is being resized.
                                 type: string
                               status:
                                 type: string
                               type:
-                                description: PersistentVolumeClaimConditionType is a valid value of PersistentVolumeClaimCondition.Type
+                                description: |-
+                                  PersistentVolumeClaimConditionType defines the condition of PV claim.
+                                  Valid values are:
+                                    - "Resizing", "FileSystemResizePending"
+
+                                  If RecoverVolumeExpansionFailure feature gate is enabled, then following additional values can be expected:
+                                    - "ControllerResizeError", "NodeResizeError"
+
+                                  If VolumeAttributesClass feature gate is enabled, then following additional values can be expected:
+                                    - "ModifyVolumeError", "ModifyingVolume"
                                 type: string
                             required:
                             - status
                             - type
                             type: object
                           type: array
+                          x-kubernetes-list-map-keys:
+                          - type
+                          x-kubernetes-list-type: map
                         currentVolumeAttributesClassName:
                           description: |-
                             currentVolumeAttributesClassName is the current name of the VolumeAttributesClass the PVC is using.
                             When unset, there is no VolumeAttributeClass applied to this PersistentVolumeClaim
-                            This is an alpha field and requires enabling VolumeAttributesClass feature.
+                            This is a beta field and requires enabling VolumeAttributesClass feature (off by default).
                           type: string
                         modifyVolumeStatus:
                           description: |-
                             ModifyVolumeStatus represents the status object of ControllerModifyVolume operation.
                             When this is unset, there is no ModifyVolume operation being attempted.
-                            This is an alpha field and requires enabling VolumeAttributesClass feature.
+                            This is a beta field and requires enabling VolumeAttributesClass feature (off by default).
                           properties:
                             status:
                               description: "status is the status of the ControllerModifyVolume operation. It can be in any of following states:\n - Pending\n   Pending indicates that the PersistentVolumeClaim cannot be modified due to unmet requirements, such as\n   the specified VolumeAttributesClass not existing.\n - InProgress\n   InProgress indicates that the volume is being modified.\n - Infeasible\n  Infeasible indicates that the request has been rejected as invalid by the CSI driver. To\n\t  resolve the error, a valid VolumeAttributesClass needs to be specified.\nNote: New statuses can be added in the future. Consumers should check for unknown statuses and fail appropriately."
@@ -9686,11 +9859,12 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.14.0
+    controller-gen.kubebuilder.io/version: v0.16.5
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/instance: 'elastic-operator'
     app.kubernetes.io/name: 'eck-operator-crds'
-    app.kubernetes.io/version: '2.12.1'
+    app.kubernetes.io/version: '2.16.1'
   name: stackconfigpolicies.stackconfigpolicy.k8s.elastic.co
 spec:
   group: stackconfigpolicy.k8s.elastic.co
@@ -9901,11 +10075,13 @@ spec:
                           items:
                             type: string
                           type: array
+                          x-kubernetes-list-type: atomic
                       required:
                       - key
                       - operator
                       type: object
                     type: array
+                    x-kubernetes-list-type: atomic
                   matchLabels:
                     additionalProperties:
                       type: string
