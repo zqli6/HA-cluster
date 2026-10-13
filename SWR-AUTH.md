@@ -174,7 +174,7 @@ sequenceDiagram
 华为云 SWR 是私有仓库，K8s 节点按需拉取镜像时需要认证。
 
 ### 完整操作
-
+#### 单个pod
 ```bash
 # 1. 创建 Secret（存储 SWR 登录凭据）
 kubectl create secret docker-registry swr-auth -n ai \
@@ -186,9 +186,44 @@ kubectl create secret docker-registry swr-auth -n ai \
 kubectl get pod -n local-path-storage local-path-provisioner-5d76778c75-mkclc -o yaml | grep serviceAccountName
 # 一般SA账号默认为default，但可以根据获取的结果修改SA: default和namespace: ai
 
-# 2. 绑定到 ServiceAccount
+# 3. 绑定到 ServiceAccount
 kubectl patch serviceaccount default -n ai \
   -p '{"imagePullSecrets": [{"name": "swr-auth"}]}'
+```
+#### 多个pod同时
+1、分步进行patch  
+```
+# 1. 创建 Secret（存储 SWR 登录凭据）
+kubectl create secret docker-registry swr-auth -n ai \
+  --docker-server=swr.cn-southwest-2.myhuaweicloud.com \
+  --docker-username='cn-southwest-2@HST3WBRU8484RY3AGAFX' \
+  --docker-password='8eb15bd0873dc162d8be3057ba45653764d344d3926484c1bbf1e1836b2a01cd'
+# 2. 查看对应服务使用的SA
+kubectl get pod -n argocd | grep -v NAME| awk '{print $1}' |while read $p;do kubectl get pod -n argocd $p -o yaml | grep serviceAccount:;done  | sort -u
+
+# 3. 绑定到 ServiceAccount
+for sa in argocd-application-controller argocd-applicationset-controller \
+          argocd-dex-server argocd-notifications-controller \
+          argocd-redis argocd-repo-server argocd-server; do
+  kubectl patch serviceaccount "$sa" -n argocd \
+    -p '{"imagePullSecrets": [{"name": "swr-auth"}]}'
+done
+```
+2. 推荐一键执行(获取sa并自动patch)
+```
+# 1. 创建 Secret（存储 SWR 登录凭据）
+kubectl create secret docker-registry swr-auth -n ai \
+  --docker-server=swr.cn-southwest-2.myhuaweicloud.com \
+  --docker-username='cn-southwest-2@HST3WBRU8484RY3AGAFX' \
+  --docker-password='8eb15bd0873dc162d8be3057ba45653764d344d3926484c1bbf1e1836b2a01cd'
+kubectl get pod -n argocd -o jsonpath='{range .items[*]}{.spec.serviceAccountName}{"\n"}{end}' \
+  | sort -u \
+  | while read sa; do
+      [ -z "$sa" ] && continue
+      echo ">>> patching SA: $sa"
+      kubectl patch serviceaccount "$sa" -n argocd \
+        -p '{"imagePullSecrets": [{"name": "swr-auth"}]}'
+    done
 ```
 
 ### 等价的 docker 命令（只对当前节点生效）
