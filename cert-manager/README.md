@@ -420,12 +420,12 @@ kubectl get secret my-app-tls -n default -o jsonpath='{.data.tls\.crt}' | base64
 
 ```bash
 # x86
-kubectl apply -f https://gitee.com/zqli6/skywalking/raw/main/cert-manager-lzq-x86.yaml
+kubectl apply -f https://gitee.com/zqli6/HA-cluster/raw/master/cert-manager/cert-manager-lzq-x86.yaml
 ```
 
 ```bash
 # arm
-kubectl apply -f https://gitee.com/zqli6/skywalking/raw/main/cert-manager-lzq-arm.yaml
+kubectl apply -f https://gitee.com/zqli6/HA-cluster/raw/master/cert-manager/cert-manager-lzq-arm.yaml
 ```
 
 确认部署成功：
