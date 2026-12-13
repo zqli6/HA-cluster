@@ -1,0 +1,45 @@
+{{ if .Values.networkPolicy.enabled }}
+# 只限制目标端口，不限制来源；不配置 egress，避免影响 DNS、Kubernetes API、DCS 和复制通信。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pg.fullname" . }}-postgresql
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+    component: postgresql
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pg.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: postgresql
+        - protocol: TCP
+          port: patroni
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pg.fullname" . }}-haproxy
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+    component: haproxy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pg.selectorLabels" . | nindent 6 }}
+      component: haproxy
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: primary
+        - protocol: TCP
+          port: replicas
+        - protocol: TCP
+          port: stats
+{{ end }}

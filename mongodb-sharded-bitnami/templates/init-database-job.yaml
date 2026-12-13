@@ -1,0 +1,50 @@
+{{- if .Values.databaseInitialization.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "common.names.fullname" . }}-init-database
+  namespace: {{ include "common.names.namespace" . | quote }}
+  labels: {{- include "common.labels.standard" (dict "customLabels" .Values.commonLabels "context" $) | nindent 4 }}
+    app.kubernetes.io/component: init-database
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/revision: "{{ .Release.Revision }}"
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: hook-succeeded,before-hook-creation
+spec:
+  backoffLimit: {{ .Values.databaseInitialization.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.databaseInitialization.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: init-database
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init-database
+          image: {{ include "mongodb-sharded.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: MONGODB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mongodb-sharded.secret" . }}
+                  key: mongodb-root-password
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              set -euo pipefail
+              for i in $(seq 1 90); do
+                if mongosh --host {{ include "mongodb-sharded.serviceName" . }}:{{ .Values.service.ports.mongodb }} --authenticationDatabase admin --username {{ .Values.auth.rootUser | quote }} --password "$MONGODB_ROOT_PASSWORD" --quiet --eval 'db.adminCommand({ ping: 1 }).ok' 2>/dev/null | grep -q '^1$'; then
+                  break
+                fi
+                if [ "$i" -eq 90 ]; then
+                  echo "等待 MongoDB mongos 就绪超时" >&2
+                  exit 1
+                fi
+                sleep 10
+              done
+{{- range .Values.databaseInitialization.databases }}
+              mongosh --host {{ include "mongodb-sharded.serviceName" $ }}:{{ $.Values.service.ports.mongodb }} --authenticationDatabase admin --username {{ $.Values.auth.rootUser | quote }} --password "$MONGODB_ROOT_PASSWORD" --quiet --eval 'db = db.getSiblingDB({{ . | quote }}); if (db.getCollectionNames().indexOf({{ $.Values.databaseInitialization.collection | quote }}) === -1) db.createCollection({{ $.Values.databaseInitialization.collection | quote }}); print("数据库初始化完成: " + db.getName())'
+{{- end }}
+{{- end }}

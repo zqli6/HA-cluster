@@ -1,0 +1,15 @@
+{{- if eq .Values.nacos.storage.type "mysql" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nacos.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nacos.labels" . | nindent 4 }}
+data:
+  mysql.db.host: {{ .Values.nacos.storage.db.host | quote }}
+  mysql.db.name: {{ .Values.nacos.storage.db.name | quote }}
+  mysql.port: {{ .Values.nacos.storage.db.port | default 3306 | quote }}
+  mysql.user: {{ .Values.nacos.storage.db.username | quote }}
+  mysql.param: {{ .Values.nacos.storage.db.param | quote }}
+{{- end }}

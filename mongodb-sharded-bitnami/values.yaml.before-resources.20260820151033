@@ -1,0 +1,1469 @@
+# Copyright VMware, Inc.
+# SPDX-License-Identifier: APACHE-2.0
+
+## @section Global parameters
+## Global Docker image parameters
+## Please, note that this will override the image parameters, including dependencies, configured to use the global value
+## Current available global Docker image parameters: imageRegistry, imagePullSecrets and storageClass
+##
+
+## @param global.imageRegistry 全局 Docker 镜像仓库
+## @param global.imagePullSecrets 全局 Docker 仓库拉取 Secret 名称数组
+## @param global.storageClass 动态供给的全局存储类
+##
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: ""
+
+## @section Common parameters
+##
+
+## @param kubeVersion 覆盖 Kubernetes 版本
+##
+kubeVersion: ""
+## @param nameOverride 部分覆盖资源名称
+##
+nameOverride: ""
+## @param fullnameOverride 完全覆盖资源全名
+##
+fullnameOverride: ""
+## @param namespaceOverride 完全覆盖命名空间
+##
+namespaceOverride: ""
+## @param commonLabels 添加到所有部署对象的标签
+##
+commonLabels: {}
+## @param commonAnnotations 添加到所有部署对象的注解
+##
+commonAnnotations: {}
+## @param clusterDomain Kubernetes 集群域名
+##
+clusterDomain: cluster.local
+## @param extraDeploy 随 Release 额外部署的对象数组
+##
+extraDeploy: []
+
+## Enable diagnostic mode in the deployment
+##
+diagnosticMode:
+  ## @param diagnosticMode.enabled 启用诊断模式（所有探针禁用，命令被覆盖）
+  ##
+  enabled: false
+  ## @param diagnosticMode.command 覆盖所有容器的命令
+  ##
+  command:
+    - sleep
+  ## @param diagnosticMode.args 覆盖所有容器的参数
+  ##
+  args:
+    - infinity
+
+## @section MongoDB(&reg;) Sharded parameters
+##
+
+## Bitnami MongoDB(&reg;) Sharded image version
+## @param image.registry MongoDB(&reg;) 分片镜像仓库
+## @param image.repository MongoDB(&reg;) 分片镜像名称
+## @param image.tag MongoDB(&reg;) 分片镜像标签（建议使用不可变标签）
+## @param image.digest MongoDB(&reg;) 分片镜像摘要（格式 sha256:aa....）。注意：设置后将覆盖 tag
+## @param image.pullPolicy MongoDB(&reg;) 分片镜像拉取策略
+## @param image.pullSecrets 指定 docker-registry Secret 名称数组
+## @param image.debug 是否启用调试日志
+##
+image:
+  registry: docker.io
+  repository: bitnami/mongodb-sharded
+    #tag: 6.0.10-debian-11-r8
+  tag: 6.0.13-debian-11-r8
+  digest: ""
+  ## Specify a imagePullPolicy
+  ## Defaults to 'Always' if image tag is 'latest', else set to 'IfNotPresent'
+  ##
+  pullPolicy: IfNotPresent
+  ## Optionally specify an array of imagePullSecrets.
+  ## Secrets must be manually created in the namespace.
+  ## e.g:
+  ## pullSecrets:
+  ##   - myRegistryKeySecretName
+  ##
+  pullSecrets: []
+  ## Set to true if you would like to see extra information on logs
+  ##
+  debug: false
+
+## MongoDB(&reg;) Authentication parameters
+##
+auth:
+  ## @param auth.enabled 是否启用认证
+  ##
+  enabled: true
+  ## @param auth.rootUser MongoDB(&reg;) root 用户
+  ##
+  rootUser: root
+  ## @param auth.rootPassword MongoDB(&reg;) root 密码
+  ##
+  rootPassword: "MongovxBE_SdXIRNt-TS4"
+  ## @param auth.replicaSetKey 副本集内部认证密钥（仅 architecture=replicaset 时使用）
+  ##
+  replicaSetKey: "6+COUZX7ptwSVokfunQNh4JPW3Y/z37tlssgcjPXrYs"
+  ## @param auth.existingSecret 已存在的 MongoDB(&reg;) 凭据 Secret（键：mongodb-password、mongodb-root-password、mongodb-replica-set-key）
+  ## NOTE: When it's set the previous parameters are ignored.
+  ##
+  existingSecret: ""
+  ## @param auth.usePasswordFile 以文件方式挂载凭据，而不是使用环境变量
+  ##
+  usePasswordFile: false
+
+
+## @param shards 要创建的分片数量
+##
+shards: 2
+##
+common:
+  ## @param common.mongodbEnableNumactl 以 "numactl --interleave=all" 前缀启动 MongoDB 实例
+  ##
+  mongodbEnableNumactl: false
+  ## @param common.useHostnames 在副本集配置中启用 DNS 主机名
+  ##
+  useHostnames: true
+  ## @param common.mongodbEnableIPv6 是否启用 IPv6
+  ##
+  mongodbEnableIPv6: false
+  ## @param common.mongodbDirectoryPerDB 是否启用 DirectoryPerDB（每数据库独立目录）
+  ##
+  mongodbDirectoryPerDB: false
+  ## @param common.mongodbSystemLogVerbosity MongoDB&reg; 系统日志详细级别
+  ##
+  mongodbSystemLogVerbosity: 0
+  ## @param common.mongodbDisableSystemLog 是否禁用 MongoDB&reg; 系统日志
+  ##
+  mongodbDisableSystemLog: false
+  ## @param common.mongodbMaxWaitTimeout MongoDB&reg; 节点等待其他节点就绪的最大时间（秒）
+  ##
+  mongodbMaxWaitTimeout: 120
+  ## @param common.initScriptsCM 存放初始化脚本的 ConfigMap
+  ##
+  initScriptsCM: ""
+  ## @param common.initScriptsSecret 存放初始化脚本的 Secret（用于敏感数据）
+  ##
+  initScriptsSecret: ""
+  ## @param common.extraEnvVars 额外环境变量数组
+  ## For example:
+  ## extraEnvVars:
+  ##  - name: KIBANA_ELASTICSEARCH_URL
+  ##    value: test
+  ##
+  extraEnvVars: []
+  ## @param common.extraEnvVarsCM 包含额外环境变量的 ConfigMap 名称
+  ##
+  extraEnvVarsCM: ""
+  ## @param common.extraEnvVarsSecret 包含额外环境变量的 Secret 名称
+  ##
+  extraEnvVarsSecret: ""
+  ## @param common.sidecars 向 Pod 添加边车容器
+  ## For example:
+  ## sidecars:
+  ##   - name: your-image-name
+  ##     image: your-image
+  ##     imagePullPolicy: Always
+  ##     ports:
+  ##       - name: portname
+  ##         containerPort: 1234
+  ##
+  sidecars: []
+  ## @param common.initContainers 向 Pod 添加初始化容器
+  ## For example:
+  ## initcontainers:
+  ##   - name: your-image-name
+  ##     image: your-image
+  ##     imagePullPolicy: Always
+  ##
+  initContainers: []
+  ## @param common.podAnnotations 额外的 Pod 注解
+  ##
+  podAnnotations: {}
+  ## @param common.podLabels 额外的 Pod 标签
+  ##
+  podLabels: {}
+  ## @param common.extraVolumes 额外卷数组
+  ##
+  extraVolumes: []
+  ## @param common.extraVolumeMounts 额外卷挂载数组（通常与 extraVolumes 配合）
+  ##
+  extraVolumeMounts: []
+  ## @param common.containerPorts.mongodb MongoDB 容器端口
+  ##
+  containerPorts:
+    mongodb: 27017
+  ## K8s Service Account.
+  ##
+  serviceAccount:
+    ## @param common.serviceAccount.create 是否自动为所有 Pod 创建服务账号
+    ##
+    create: false
+    ## @param common.serviceAccount.name 所有 Pod 使用的服务账号名称
+    ## If not set and create is true, a name is generated using the XXX.fullname template
+    ##
+    name: ""
+    ## @param common.serviceAccount.annotations 额外的服务账号注解（作为模板求值）
+    ##
+    annotations: {}
+    ## @param common.serviceAccount.automountServiceAccountToken 自动挂载服务账号 Token
+    ##
+    automountServiceAccountToken: true
+
+## Init containers parameters:
+## volumePermissions: Change the owner and group of the persistent volume mountpoint to runAsUser:fsGroup values from the securityContext section.
+##
+volumePermissions:
+  ## @param volumePermissions.enabled 启用修改数据目录卷权限的初始化容器（当默认 k8s runAsUser/fsGroup 不适用时）
+  ##
+  enabled: false
+  ## @param volumePermissions.image.registry 卷权限初始化容器镜像仓库
+  ## @param volumePermissions.image.repository 卷权限初始化容器镜像名称
+  ## @param volumePermissions.image.tag 卷权限初始化容器镜像标签
+  ## @param volumePermissions.image.digest 卷权限初始化容器镜像摘要（格式 sha256:aa....）。注意：设置后将覆盖 tag
+  ## @param volumePermissions.image.pullPolicy 卷权限初始化容器镜像拉取策略
+  ## @param volumePermissions.image.pullSecrets 卷权限初始化容器镜像 pull secrets
+  ##
+  image:
+    registry: docker.io
+    repository: bitnami/os-shell
+    tag: 11-debian-11-r72
+    digest: ""
+    pullPolicy: IfNotPresent
+    ## Optionally specify an array of imagePullSecrets.
+    ## Secrets must be manually created in the namespace.
+    ## e.g:
+    ## pullSecrets:
+    ##   - myRegistryKeySecretName
+    ##
+    pullSecrets: []
+  ## @param volumePermissions.resources 初始化容器资源请求/限制
+  ##
+  resources: {}
+##
+service:
+  ## @param service.name 指定显式的 Service 名称
+  ##
+  name: ""
+  ## @param service.annotations 额外的 Service 注解（作为模板求值）
+  ##
+  annotations: {}
+  ## @param service.type Service 类型
+  ##
+  # 集群外访问使用 NodePort，端口见 service.nodePorts.mongodb（30027）。
+  type: NodePort
+  ## @param service.externalTrafficPolicy 外部流量策略
+  ##
+  externalTrafficPolicy: Cluster
+  ## @param service.ports.mongodb MongoDB&reg; 服务端口
+  ##
+  ports:
+    mongodb: 27017
+  ## @param service.clusterIP 静态 clusterIP 或 None（headless 服务）
+  ##
+  clusterIP: ""
+  ## @param service.nodePorts.mongodb 指定 LoadBalancer 和 NodePort 类型的节点端口值。
+  ##
+  nodePorts:
+    mongodb: "30027"
+  ## @param service.externalIPs ClusterIP 类型使用的外部 IP 列表
+  ##
+  externalIPs: []
+  ## @param service.loadBalancerIP LoadBalancer 类型使用的静态 IP 地址
+  ##
+  loadBalancerIP: ""
+  ## @param service.loadBalancerSourceRanges 允许访问负载均衡的 IP 范围列表（如支持）
+  ##
+  loadBalancerSourceRanges: []
+  ## @param service.extraPorts 额外暴露的端口（通常配合 sidecar 使用）
+  ##
+  extraPorts: []
+  ## @param service.sessionAffinity Kubernetes Service 会话亲和性，可为 "None" 或 "ClientIP"
+  ##
+  sessionAffinity: None
+  ## @param service.sessionAffinityConfig 会话亲和性的附加设置
+  ## sessionAffinityConfig:
+  ##   clientIP:
+  ##     timeoutSeconds: 300
+  ##
+  sessionAffinityConfig: {}
+  ## Headless service properties
+  ##
+  headless:
+    ## @param service.headless.annotations Headless Service 的注解。
+    ##
+    annotations: {}
+## @section Config Server parameters
+##
+
+## Config Server replica set properties
+##
+configsvr:
+  ## @param configsvr.replicaCount 副本集中的节点数量（第一个节点为主节点）
+  ##
+  replicaCount: 3
+  ## @param configsvr.resources 配置 Pod 资源
+  ##
+  resources: {}
+  ## @param configsvr.hostAliases Deployment Pod 主机别名
+  ## https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
+  ##
+  hostAliases: []
+  ## @param configsvr.mongodbExtraFlags MongoDB&reg; 附加命令行参数
+  ## Can be used to specify command line flags, for example:
+  ## mongodbExtraFlags:
+  ##  - "--wiredTigerCacheSizeGB=2"
+  ##
+  mongodbExtraFlags: []
+  ## @param configsvr.topologySpreadConstraints Pod 拓扑分布约束，用于跨故障域分布 Pod。作为模板求值
+  ##
+  topologySpreadConstraints: []
+  ## @param configsvr.priorityClassName Pod 优先级类名称
+  ## https://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/
+  ##
+  priorityClassName: ""
+  ## @param configsvr.podAffinityPreset 配置服务器 Pod 亲和性预设。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+  ##
+  podAffinityPreset: ""
+  ## @param configsvr.podAntiAffinityPreset 配置服务器 Pod 反亲和性预设。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+  ##
+  podAntiAffinityPreset: soft
+  ##
+  nodeAffinityPreset:
+    ## @param configsvr.nodeAffinityPreset.type 配置服务器 Node 亲和性预设类型。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+    ##
+    type: ""
+    ## @param configsvr.nodeAffinityPreset.key 配置服务器 Node 标签键。如果设置了 `affinity` 则忽略。
+    key: ""
+    ## @param configsvr.nodeAffinityPreset.values 配置服务器 Node 标签值。如果设置了 `affinity` 则忽略。
+    values: []
+  ## @param configsvr.affinity 配置服务器 Pod 分配的亲和性
+  ## Note: configsvr.podAffinityPreset, configsvr.podAntiAffinityPreset, and configsvr.nodeAffinityPreset will be ignored when it's set
+  ##
+  affinity: {}
+  ## @param configsvr.nodeSelector 配置服务器 Node 标签（用于 Pod 分配）
+  ##
+  nodeSelector: {}
+  ## @param configsvr.tolerations 配置服务器 Pod 分配的容忍度
+  ##
+  tolerations: []
+  ## @param configsvr.podManagementPolicy StatefulSet 的 Pod 管理策略，允许 parallel startup of pods
+  ##
+  podManagementPolicy: OrderedReady
+  ## @param configsvr.updateStrategy.type MongoDB&reg; 主、从、仲裁节点 StatefulSet 的更新策略
+  ##
+  updateStrategy:
+    type: RollingUpdate
+  ## @param configsvr.config MongoDB&reg; 配置文件
+  ##
+  config: ""
+  ## @param configsvr.configCM 包含配置服务器配置文件的 ConfigMap 名称（不能与 configsvr.config 同时使用）
+  ##
+  configCM: ""
+  ## @param configsvr.extraEnvVars 额外环境变量数组
+  ## For example:
+  ## extraEnvVars:
+  ##  - name: KIBANA_ELASTICSEARCH_URL
+  ##    value: test
+  ##
+  extraEnvVars: []
+  ## @param configsvr.extraEnvVarsCM 包含额外环境变量的 ConfigMap 名称
+  ##
+  extraEnvVarsCM: ""
+  ## @param configsvr.extraEnvVarsSecret 包含额外环境变量的 Secret 名称
+  ##
+  extraEnvVarsSecret: ""
+  ## @param configsvr.sidecars 向 Pod 添加边车容器
+  ## For example:
+  ## sidecars:
+  ##   - name: your-image-name
+  ##     image: your-image
+  ##     imagePullPolicy: Always
+  ##     ports:
+  ##       - name: portname
+  ##         containerPort: 1234
+  ##
+  sidecars: []
+  ## @param configsvr.initContainers 向 Pod 添加初始化容器
+  ## For example:
+  ## initcontainers:
+  ##   - name: your-image-name
+  ##     image: your-image
+  ##     imagePullPolicy: Always
+  ##
+  initContainers: []
+  ## @param configsvr.podAnnotations 额外的 Pod 注解
+  ##
+  podAnnotations: {}
+  ## @param configsvr.podLabels 额外的 Pod 标签
+  ##
+  podLabels: {}
+  ## @param configsvr.extraVolumes 额外卷数组。需要设置 `extraVolumeMounts`
+  ##
+  extraVolumes: []
+  ## @param configsvr.extraVolumeMounts 额外卷挂载数组（通常与 extraVolumes 配合）。通常与 `extraVolumes` 配合
+  ##
+  extraVolumeMounts: []
+  ## @param configsvr.schedulerName 使用备用调度器，例如 "stork"。
+  ##
+  schedulerName: ""
+  ##
+  pdb:
+    ## @param configsvr.pdb.create 启用 Pod 中断预算
+    ##
+    create: false
+    ## @param configsvr.pdb.minAvailable 允许的最小可用配置 Pod 数量（`0` 表示禁用）
+    ##
+    minAvailable: 0
+    ## @param configsvr.pdb.maxUnavailable 允许的最大不可用配置 Pod 数量（`0` 表示禁用）
+    ##
+    maxUnavailable: 1
+  ##
+  persistence:
+    ## @param configsvr.persistence.enabled 使用 PVC 持久化数据
+    ##
+    enabled: true
+    ## @param configsvr.persistence.mountPath 卷挂载路径
+    ## MongoDB&reg; images.
+    ##
+    mountPath: /bitnami/mongodb
+    ## @param configsvr.persistence.subPath 要挂载的卷子目录（作为模板求值）
+    ## Useful in dev environments and one PV for multiple services.
+    ##
+    subPath: ""
+    ## @param configsvr.persistence.storageClass 后端 PVC 的存储类
+    ## 使用 nfs-storage（k8s-sigs.io/nfs-subdir-external-provisioner）
+    ##
+    storageClass: "nfs-storage"
+    ## @param configsvr.persistence.accessModes 卷使用模式：只读或读写
+    ##
+    accessModes:
+      - ReadWriteOnce
+    ## @param configsvr.persistence.size 持久化卷声明大小
+    ##
+    size: 8Gi
+    ## @param configsvr.persistence.annotations 持久化卷注解
+    ##
+    annotations: {}
+    ## @param configsvr.persistence.resourcePolicy 设为 "keep" 可避免 helm delete 时删除 PVC；留空则在 Chart 删除后删除 PVC
+    resourcePolicy: ""
+  ## K8s Service Account.
+  ##
+  serviceAccount:
+    ## @param configsvr.serviceAccount.create 是否为配置服务器创建服务账号
+    ##
+    create: false
+    ## @param configsvr.serviceAccount.name 配置服务器使用的服务账号名称
+    ## If not set and create is true, a name is generated using the XXX.fullname template
+    ##
+    name: ""
+    ## @param configsvr.serviceAccount.annotations 额外的服务账号注解（作为模板求值）
+    ##
+    annotations: {}
+    ## @param configsvr.serviceAccount.automountServiceAccountToken 自动挂载服务账号 Token
+    ##
+    automountServiceAccountToken: true
+  ##
+  external:
+    ## @param configsvr.external.host 外部配置服务器副本集的主节点
+    ##
+    host: ""
+    ## @param configsvr.external.rootPassword 外部配置服务器副本集的 root 密码
+    ##
+    rootPassword: ""
+    ## @param configsvr.external.replicasetName 外部配置服务器的副本集名称
+    ##
+    replicasetName: ""
+    ## @param configsvr.external.replicasetKey 外部配置服务器的副本集密钥
+    ##
+    replicasetKey: ""
+  ## @param configsvr.podSecurityContext.enabled 启用安全上下文
+  ## @param configsvr.podSecurityContext.fsGroup 容器组 ID
+  ##
+  podSecurityContext:
+    enabled: true
+    fsGroup: 1001
+  ## Configure Container Security Context
+  ## @param configsvr.containerSecurityContext.enabled 启用容器安全上下文
+  ## @param configsvr.containerSecurityContext.runAsUser 设置容器安全上下文 runAsUser
+  ## @param configsvr.containerSecurityContext.runAsNonRoot 设置容器安全上下文 runAsNonRoot
+  ## @param configsvr.containerSecurityContext.readOnlyRootFilesystem 设置容器安全上下文 readOnlyRootFilesystem
+  ##
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1001
+    runAsNonRoot: true
+    readOnlyRootFilesystem: false
+  ## @param configsvr.command 覆盖默认容器命令（使用自定义镜像时有用）
+  ##
+  command:
+    - /bin/bash
+    - /entrypoint/replicaset-entrypoint.sh
+  ## @param configsvr.args 覆盖默认容器参数（使用自定义镜像时有用）
+  ##
+  args: []
+  ## @param configsvr.terminationGracePeriodSeconds Pod 优雅终止所需秒数
+  ##
+  terminationGracePeriodSeconds: ""
+  ## @param configsvr.lifecycleHooks 用于在启动前后自动配置配置服务器容器
+  ##
+  lifecycleHooks: {}
+  ## @param configsvr.livenessProbe.enabled 启用存活探针
+  ## @param configsvr.livenessProbe.initialDelaySeconds 存活探针初始延迟秒数
+  ## @param configsvr.livenessProbe.periodSeconds 存活探针周期秒数
+  ## @param configsvr.livenessProbe.timeoutSeconds 存活探针超时秒数
+  ## @param configsvr.livenessProbe.failureThreshold 存活探针失败阈值
+  ## @param configsvr.livenessProbe.successThreshold 存活探针成功阈值
+  ##
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 60
+    periodSeconds: 30
+    timeoutSeconds: 20
+    failureThreshold: 2
+    successThreshold: 1
+  ## Configure extra options for readiness probe
+  ## @param configsvr.readinessProbe.enabled 启用就绪探针
+  ## @param configsvr.readinessProbe.initialDelaySeconds 就绪探针初始延迟秒数
+  ## @param configsvr.readinessProbe.periodSeconds 就绪探针周期秒数
+  ## @param configsvr.readinessProbe.timeoutSeconds 就绪探针超时秒数
+  ## @param configsvr.readinessProbe.failureThreshold 就绪探针失败阈值
+  ## @param configsvr.readinessProbe.successThreshold 就绪探针成功阈值
+  ##
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 10
+    periodSeconds: 30
+    timeoutSeconds: 20
+    failureThreshold: 6
+    successThreshold: 1
+
+  ## Configure extra options for startup probe
+  ## @param configsvr.startupProbe.enabled 启用启动探针
+  ## @param configsvr.startupProbe.initialDelaySeconds 启动探针初始延迟秒数
+  ## @param configsvr.startupProbe.periodSeconds 启动探针周期秒数
+  ## @param configsvr.startupProbe.timeoutSeconds 启动探针超时秒数
+  ## @param configsvr.startupProbe.failureThreshold 启动探针失败阈值
+  ## @param configsvr.startupProbe.successThreshold 启动探针成功阈值
+  ##
+  startupProbe:
+    enabled: true
+    initialDelaySeconds: 0
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+    successThreshold: 1
+
+  ## @param configsvr.customLivenessProbe 自定义存活探针，覆盖默认配置
+  ##
+  customLivenessProbe: {}
+  ## @param configsvr.customReadinessProbe 自定义就绪探针，覆盖默认配置
+  ##
+  customReadinessProbe: {}
+  ## @param configsvr.customStartupProbe 自定义启动探针，覆盖默认配置
+  ##
+  customStartupProbe: {}
+
+## @section Mongos parameters
+##
+
+## Mongos properties
+##
+mongos:
+  ## @param mongos.replicaCount 副本数量
+  ##
+  replicaCount: 2
+  ## @param mongos.resources 配置 Pod 资源
+  ##
+  resources: {}
+  ## @param mongos.hostAliases Deployment Pod 主机别名
+  ## https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
+  ##
+  hostAliases: []
+  ## @param mongos.mongodbExtraFlags MongoDB&reg; 附加命令行参数
+  ## Can be used to specify command line flags, for example:
+  ## mongodbExtraFlags:
+  ##  - "--wiredTigerCacheSizeGB=2"
+  ##
+  mongodbExtraFlags: []
+  ## @param mongos.topologySpreadConstraints Pod 拓扑分布约束，用于跨故障域分布 Pod。作为模板求值
+  ##
+  topologySpreadConstraints: []
+  ## @param mongos.priorityClassName Pod 优先级类名称
+  ## https://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/
+  ##
+  priorityClassName: ""
+  ## @param mongos.podAffinityPreset Mongos Pod 亲和性预设。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+  ##
+  podAffinityPreset: ""
+  ## @param mongos.podAntiAffinityPreset Mongos Pod 反亲和性预设。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+  ##
+  podAntiAffinityPreset: soft
+  ##
+  nodeAffinityPreset:
+    ## @param mongos.nodeAffinityPreset.type mongos Node 亲和性预设类型。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+    ##
+    type: ""
+    ## @param mongos.nodeAffinityPreset.key mongos Node 标签键。如果设置了 `affinity` 则忽略。
+    key: ""
+    ## @param mongos.nodeAffinityPreset.values mongos Node 标签值。如果设置了 `affinity` 则忽略。
+    values: []
+  ## @param mongos.affinity mongos Pod 分配的亲和性
+  ## Note: mongos.podAffinityPreset, mongos.podAntiAffinityPreset, and mongos.nodeAffinityPreset will be ignored when it's set
+  ##
+  affinity: {}
+  ## @param mongos.nodeSelector mongos Node 标签（用于 Pod 分配）
+  ##
+  nodeSelector: {}
+  ## @param mongos.tolerations Mongos Pod 分配的容忍度
+  ##
+  tolerations: []
+  ## @param mongos.podManagementPolicy StatefulSet 的 Pod 管理策略，允许并行启动 Pod
+  ##
+  podManagementPolicy: OrderedReady
+  ## @param mongos.updateStrategy.type MongoDB&reg; 主、从、仲裁节点 StatefulSet 的更新策略
+  ##
+  updateStrategy:
+    type: RollingUpdate
+  ## @param mongos.config MongoDB&reg; 配置文件
+  ##
+  config: ""
+  ## @param mongos.configCM 包含 MongoDB&reg; 配置文件的 ConfigMap 名称（不能与 mongos.config 同时使用）
+  ##
+  configCM: ""
+  ## @param mongos.extraEnvVars 额外环境变量数组
+  ## For example:
+  ## extraEnvVars:
+  ##  - name: KIBANA_ELASTICSEARCH_URL
+  ##    value: test
+  ##
+  extraEnvVars: []
+  ## @param mongos.extraEnvVarsCM 包含额外环境变量的 ConfigMap 名称
+  ##
+  extraEnvVarsCM: ""
+  ## @param mongos.extraEnvVarsSecret 包含额外环境变量的 Secret 名称
+  ##
+  extraEnvVarsSecret: ""
+  ## @param mongos.sidecars 向 Pod 添加边车容器
+  ## For example:
+  ## sidecars:
+  ##   - name: your-image-name
+  ##     image: your-image
+  ##     imagePullPolicy: Always
+  ##     ports:
+  ##       - name: portname
+  ##         containerPort: 1234
+  ##
+  sidecars: []
+  ## @param mongos.initContainers 向 Pod 添加初始化容器
+  ## For example:
+  ## initcontainers:
+  ##   - name: your-image-name
+  ##     image: your-image
+  ##     imagePullPolicy: Always
+  ##
+  initContainers: []
+  ## @param mongos.podAnnotations 额外的 Pod 注解
+  ##
+  podAnnotations: {}
+  ## @param mongos.podLabels 额外的 Pod 标签
+  ##
+  podLabels: {}
+  ## @param mongos.extraVolumes 额外卷数组。需要设置 `extraVolumeMounts`
+  ##
+  extraVolumes: []
+  ## @param mongos.extraVolumeMounts 额外卷挂载数组。通常与 `extraVolumes` 配合。
+  ##
+  extraVolumeMounts: []
+  ## @param mongos.schedulerName 使用备用调度器，例如 "stork"。
+  ##
+  schedulerName: ""
+  ## @param mongos.useStatefulSet 使用 StatefulSet 而非 Deployment
+  ##
+  useStatefulSet: false
+  ##
+  servicePerReplica:
+    ## @param mongos.servicePerReplica.enabled 为每个 mongos 副本创建一个独立 Service（必须与 StatefulSet 一起使用）
+    ##
+    enabled: false
+    ## @param mongos.servicePerReplica.annotations 额外的 Service 注解（作为模板求值）
+    ##
+    annotations: {}
+    ## @param mongos.servicePerReplica.type Service 类型
+    ##
+    type: ClusterIP
+    ## @param mongos.servicePerReplica.externalTrafficPolicy 外部流量策略
+    ##
+    externalTrafficPolicy: Cluster
+    ## @param mongos.servicePerReplica.port MongoDB&reg; 服务端口
+    ##
+    port: 27017
+    ## @param mongos.servicePerReplica.clusterIPs 每个 MongoDB@reg; 副本使用的静态 clusterIP 数组。长度必须与 mongos.replicaCount 相同
+    ##
+    clusterIPs: []
+    ## @param mongos.servicePerReplica.nodePorts 每个 MongoDB@reg; 副本使用的节点端口数组。长度必须与 mongos.replicaCount 相同
+    ##
+    nodePorts: []
+    ## @param mongos.servicePerReplica.externalIPs ClusterIP 类型使用的外部 IP 列表
+    ##
+    externalIPs: []
+    ## @param mongos.servicePerReplica.loadBalancerIPs 每个副本 LoadBalancer Service 使用的静态 IP 地址数组。长度必须与 mongos.replicaCount 相同
+    ##
+    loadBalancerIPs: []
+    ## @param mongos.servicePerReplica.loadBalancerSourceRanges 允许访问负载均衡的 IP 范围列表（如支持）
+    ##
+    loadBalancerSourceRanges: []
+    ## @param mongos.servicePerReplica.extraPorts 额外暴露的端口（通常配合 sidecar 使用）
+    ##
+    extraPorts: []
+    ## @param mongos.servicePerReplica.sessionAffinity Kubernetes Service 会话亲和性，可为 "None" 或 "ClientIP"
+    ##
+    sessionAffinity: None
+    ## @param mongos.servicePerReplica.sessionAffinityConfig 会话亲和性的附加设置
+    ## sessionAffinityConfig:
+    ##   clientIP:
+    ##     timeoutSeconds: 300
+    ##
+    sessionAffinityConfig: {}
+  ## Pod disruption budget
+  ##
+  pdb:
+    ## @param mongos.pdb.create 启用 Pod 中断预算
+    ##
+    create: false
+    ## @param mongos.pdb.minAvailable 允许的最小可用 mongo Pod 数量（`0` 表示禁用）
+    ##
+    minAvailable: 0
+    ## @param mongos.pdb.maxUnavailable 允许的最大不可用 mongo Pod 数量（`0` 表示禁用）
+    ##
+    maxUnavailable: 1
+  ## K8s Service Account.
+  ##
+  serviceAccount:
+    ## @param mongos.serviceAccount.create 是否自动为 mongos 创建服务账号
+    ##
+    create: false
+    ## @param mongos.serviceAccount.name mongos 使用的服务账号名称
+    ## If not set and create is true, a name is generated using the XXX.fullname template
+    ##
+    name: ""
+    ## @param mongos.serviceAccount.annotations 额外的服务账号注解（作为模板求值）
+    ##
+    annotations: {}
+    ## @param mongos.serviceAccount.automountServiceAccountToken 自动挂载服务账号 Token
+    ##
+    automountServiceAccountToken: true
+  ## @param mongos.podSecurityContext.enabled 启用安全上下文
+  ## @param mongos.podSecurityContext.fsGroup 容器组 ID
+  ##
+  podSecurityContext:
+    enabled: true
+    fsGroup: 1001
+  ## Configure Container Security Context
+  ## @param mongos.containerSecurityContext.enabled 启用容器安全上下文
+  ## @param mongos.containerSecurityContext.runAsUser 设置容器安全上下文 runAsUser
+  ## @param mongos.containerSecurityContext.runAsNonRoot 设置容器安全上下文 runAsNonRoot
+  ## @param mongos.containerSecurityContext.readOnlyRootFilesystem 设置容器安全上下文 runAsNonRoot
+  ##
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1001
+    runAsNonRoot: true
+    readOnlyRootFilesystem: false
+  ## @param mongos.command 覆盖默认容器命令（使用自定义镜像时有用）
+  ##
+  command: []
+  ## @param mongos.args 覆盖默认容器参数（使用自定义镜像时有用）
+  ##
+  args: []
+  ## @param mongos.terminationGracePeriodSeconds Pod 优雅终止所需秒数
+  ##
+  terminationGracePeriodSeconds: ""
+  ## @param mongos.lifecycleHooks 用于在启动前后自动配置 Mongo 容器
+  ##
+  lifecycleHooks: {}
+  ## @param mongos.livenessProbe.enabled 启用存活探针
+  ## @param mongos.livenessProbe.initialDelaySeconds 存活探针初始延迟秒数
+  ## @param mongos.livenessProbe.periodSeconds 存活探针周期秒数
+  ## @param mongos.livenessProbe.timeoutSeconds 存活探针超时秒数
+  ## @param mongos.livenessProbe.failureThreshold 存活探针失败阈值
+  ## @param mongos.livenessProbe.successThreshold 存活探针成功阈值
+  ##
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 60
+    periodSeconds: 30
+    timeoutSeconds: 20
+    failureThreshold: 2
+    successThreshold: 1
+  ## Configure extra options for readiness probe
+  ## @param mongos.readinessProbe.enabled 启用就绪探针
+  ## @param mongos.readinessProbe.initialDelaySeconds 就绪探针初始延迟秒数
+  ## @param mongos.readinessProbe.periodSeconds 就绪探针周期秒数
+  ## @param mongos.readinessProbe.timeoutSeconds 就绪探针超时秒数
+  ## @param mongos.readinessProbe.failureThreshold 就绪探针失败阈值
+  ## @param mongos.readinessProbe.successThreshold 就绪探针成功阈值
+  ##
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 10
+    periodSeconds: 30
+    timeoutSeconds: 20
+    failureThreshold: 6
+    successThreshold: 1
+
+  ## Configure extra options for startup probe
+  ## @param mongos.startupProbe.enabled 启用启动探针
+  ## @param mongos.startupProbe.initialDelaySeconds 启动探针初始延迟秒数
+  ## @param mongos.startupProbe.periodSeconds 启动探针周期秒数
+  ## @param mongos.startupProbe.timeoutSeconds 启动探针超时秒数
+  ## @param mongos.startupProbe.failureThreshold 启动探针失败阈值
+  ## @param mongos.startupProbe.successThreshold 启动探针成功阈值
+  ##
+  startupProbe:
+    enabled: false
+    initialDelaySeconds: 0
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+    successThreshold: 1
+
+  ## @param mongos.customLivenessProbe 自定义存活探针，覆盖默认配置
+  ##
+  customLivenessProbe: {}
+  ## @param mongos.customReadinessProbe 自定义就绪探针，覆盖默认配置
+  ##
+  customReadinessProbe: {}
+  ## @param mongos.customStartupProbe 自定义启动探针，覆盖默认配置
+  ##
+  customStartupProbe: {}
+## @section Shard configuration: Data node parameters
+##
+
+## Shard replica set properties
+##
+shardsvr:
+  ## Properties for data nodes (primary and secondary)
+  ##
+  dataNode:
+    ## @param shardsvr.dataNode.replicaCount 每个分片副本集中的节点数量（第一个节点为主节点）
+    ##
+    replicaCount: 3
+    ## @param shardsvr.dataNode.resources 配置 Pod 资源
+    ##
+    resources: {}
+    ## @param shardsvr.dataNode.mongodbExtraFlags MongoDB&reg; 附加命令行参数
+    ## Can be used to specify command line flags, for example:
+    ## mongodbExtraFlags:
+    ##  - "--wiredTigerCacheSizeGB=2"
+    ##
+    mongodbExtraFlags: []
+    ## @param shardsvr.dataNode.topologySpreadConstraints Pod 拓扑分布约束，用于跨故障域分布 Pod。作为模板求值
+    ##
+    topologySpreadConstraints: []
+    ## @param shardsvr.dataNode.priorityClassName Pod 优先级类名称
+    ## https://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/
+    ##
+    priorityClassName: ""
+    ## @param shardsvr.dataNode.podAffinityPreset 数据节点 Pod 亲和性预设。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+    ##
+    podAffinityPreset: ""
+    ## @param shardsvr.dataNode.podAntiAffinityPreset 数据节点 Pod 反亲和性预设。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+    ##
+    podAntiAffinityPreset: soft
+    ##
+    nodeAffinityPreset:
+      ## @param shardsvr.dataNode.nodeAffinityPreset.type 数据节点 Node 亲和性预设类型。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+      ##
+      type: ""
+      ## @param shardsvr.dataNode.nodeAffinityPreset.key 数据节点 Node 标签键。如果设置了 `affinity` 则忽略。
+      key: ""
+      ## @param shardsvr.dataNode.nodeAffinityPreset.values 数据节点 Node 标签值。如果设置了 `affinity` 则忽略。
+      values: []
+    ## @param shardsvr.dataNode.affinity 数据节点 Pod 分配的亲和性
+    ## You can set dataNodeLoopId (or any other parameter) by setting the below code block under this 'affinity' section:
+    ## affinity:
+    ##   matchLabels:
+    ##     shard: "{{ .dataNodeLoopId }}"
+    ##
+    ## Note: shardsvr.dataNode.podAffinityPreset, shardsvr.dataNode.podAntiAffinityPreset, and shardsvr.dataNode.nodeAffinityPreset will be ignored when it's set
+    ##
+    affinity: {}
+    ## @param shardsvr.dataNode.nodeSelector 数据节点 Node 标签（用于 Pod 分配）
+    ## You can set dataNodeLoopId (or any other parameter) by setting the below code block under this 'nodeSelector' section:
+    ## nodeSelector: { shardId: "{{ .dataNodeLoopId }}" }
+    ##
+    nodeSelector: {}
+    ## @param shardsvr.dataNode.tolerations 数据节点 Pod 分配的容忍度
+    ## You can set dataNodeLoopId (or any other parameter) by setting the below code block under this 'nodeSelector' section:
+    ## tolerations:
+    ## - key: "shardId"
+    ##   operator: "Equal"
+    ##   value: "{{ .dataNodeLoopId }}"
+    ##   effect: "NoSchedule"
+    ##
+    tolerations: []
+    ## @param shardsvr.dataNode.podManagementPolicy StatefulSet 的 Pod 管理策略，允许并行启动 Pod
+    ##
+    podManagementPolicy: OrderedReady
+    ## @param shardsvr.dataNode.updateStrategy.type MongoDB&reg; 主、从、仲裁节点 StatefulSet 的更新策略
+    ##
+    updateStrategy:
+      type: RollingUpdate
+    ## @param shardsvr.dataNode.hostAliases Deployment Pod 主机别名
+    ## https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
+    ##
+    hostAliases: []
+    ## @param shardsvr.dataNode.config MongoDB&reg; 配置文件条目
+    ##
+    config: ""
+    ## @param shardsvr.dataNode.configCM 包含 MongoDB&reg; 配置的 ConfigMap 名称（不能与 shardsvr.dataNode.config 同时使用）
+    ##
+    configCM: ""
+    ## @param shardsvr.dataNode.extraEnvVars 额外环境变量数组
+    ## For example:
+    ## extraEnvVars:
+    ##  - name: KIBANA_ELASTICSEARCH_URL
+    ##    value: test
+    ##
+    extraEnvVars: []
+    ## @param shardsvr.dataNode.extraEnvVarsCM 包含额外环境变量的 ConfigMap 名称
+    ##
+    extraEnvVarsCM: ""
+    ## @param shardsvr.dataNode.extraEnvVarsSecret 包含额外环境变量的 Secret 名称
+    ##
+    extraEnvVarsSecret: ""
+    ## @param shardsvr.dataNode.sidecars 附加额外容器（作为模板求值）
+    ## For example:
+    ## sidecars:
+    ##   - name: your-image-name
+    ##     image: your-image
+    ##     imagePullPolicy: Always
+    ##     ports:
+    ##       - name: portname
+    ##         containerPort: 1234
+    ##
+    sidecars: []
+    ## @param shardsvr.dataNode.initContainers 向 Pod 添加初始化容器
+    ## For example:
+    ## initcontainers:
+    ##   - name: your-image-name
+    ##     image: your-image
+    ##     imagePullPolicy: Always
+    ##
+    initContainers: []
+    ## @param shardsvr.dataNode.podAnnotations 额外的 Pod 注解
+    ##
+    podAnnotations: {}
+    ## @param shardsvr.dataNode.podLabels 额外的 Pod 标签
+    ##
+    podLabels: {}
+    ## @param shardsvr.dataNode.extraVolumes 额外卷数组。需要设置 `extraVolumeMounts`
+    ##
+    extraVolumes: []
+    ## @param shardsvr.dataNode.extraVolumeMounts 额外卷挂载数组。通常与 `extraVolumes` 配合
+    ##
+    extraVolumeMounts: []
+    ## @param shardsvr.dataNode.schedulerName 使用备用调度器，例如 "stork"。
+    ##
+    schedulerName: ""
+    ##
+    pdb:
+      ## @param shardsvr.dataNode.pdb.create 启用 Pod 中断预算
+      ##
+      create: false
+      ## @param shardsvr.dataNode.pdb.minAvailable 允许的最小可用数据 Pod 数量（`0` 表示禁用）
+      ##
+      minAvailable: 0
+      ## @param shardsvr.dataNode.pdb.maxUnavailable 允许的最大不可用数据 Pod 数量（`0` 表示禁用）
+      ##
+      maxUnavailable: 1
+    ## K8s Service Account.
+    ##
+    serviceAccount:
+      ## @param shardsvr.dataNode.serviceAccount.create 是否为分片服务器创建服务账号
+      ##
+      create: false
+      ## @param shardsvr.dataNode.serviceAccount.name 分片数据 Pod 使用的服务账号名称
+      ## If not set and create is true, a name is generated using the XXX.fullname template
+      ##
+      name: ""
+      ## @param shardsvr.dataNode.serviceAccount.annotations 额外的服务账号注解（作为模板求值）
+      ##
+      annotations: {}
+      ## @param shardsvr.dataNode.serviceAccount.automountServiceAccountToken 自动挂载服务账号 Token
+      ##
+      automountServiceAccountToken: true
+    ## @param shardsvr.dataNode.podSecurityContext.enabled 启用安全上下文
+    ## @param shardsvr.dataNode.podSecurityContext.fsGroup 容器组 ID
+    ##
+    podSecurityContext:
+      enabled: true
+      fsGroup: 1001
+    ## Configure Container Security Context
+    ## @param shardsvr.dataNode.containerSecurityContext.enabled 启用容器安全上下文
+    ## @param shardsvr.dataNode.containerSecurityContext.runAsUser 设置容器安全上下文 runAsUser
+    ## @param shardsvr.dataNode.containerSecurityContext.runAsNonRoot 设置容器安全上下文 runAsNonRoot
+    ## @param shardsvr.dataNode.containerSecurityContext.readOnlyRootFilesystem 设置容器安全上下文 runAsNonRoot
+    ##
+    containerSecurityContext:
+      enabled: true
+      runAsUser: 1001
+      runAsNonRoot: true
+      readOnlyRootFilesystem: false
+    ## @param shardsvr.dataNode.command 覆盖默认容器命令（使用自定义镜像时有用）
+    ##
+    command:
+      - /bin/bash
+      - /entrypoint/replicaset-entrypoint.sh
+    ## @param shardsvr.dataNode.args 覆盖默认容器参数（使用自定义镜像时有用）
+    ##
+    args: []
+    ## @param shardsvr.dataNode.terminationGracePeriodSeconds Pod 优雅终止所需秒数
+    ##
+    terminationGracePeriodSeconds: ""
+    ## @param shardsvr.dataNode.lifecycleHooks 用于在启动前后自动配置数据容器
+    ##
+    lifecycleHooks: {}
+    ## @param shardsvr.dataNode.livenessProbe.enabled 启用存活探针
+    ## @param shardsvr.dataNode.livenessProbe.initialDelaySeconds 存活探针初始延迟秒数
+    ## @param shardsvr.dataNode.livenessProbe.periodSeconds 存活探针周期秒数
+    ## @param shardsvr.dataNode.livenessProbe.timeoutSeconds 存活探针超时秒数
+    ## @param shardsvr.dataNode.livenessProbe.failureThreshold 存活探针失败阈值
+    ## @param shardsvr.dataNode.livenessProbe.successThreshold 存活探针成功阈值
+    ##
+    livenessProbe:
+      enabled: true
+      initialDelaySeconds: 60
+      periodSeconds: 30
+      timeoutSeconds: 20
+      failureThreshold: 2
+      successThreshold: 1
+    ## Configure extra options for readiness probe
+    ## @param shardsvr.dataNode.readinessProbe.enabled 启用就绪探针
+    ## @param shardsvr.dataNode.readinessProbe.initialDelaySeconds 就绪探针初始延迟秒数
+    ## @param shardsvr.dataNode.readinessProbe.periodSeconds 就绪探针周期秒数
+    ## @param shardsvr.dataNode.readinessProbe.timeoutSeconds 就绪探针超时秒数
+    ## @param shardsvr.dataNode.readinessProbe.failureThreshold 就绪探针失败阈值
+    ## @param shardsvr.dataNode.readinessProbe.successThreshold 就绪探针成功阈值
+    ##
+    readinessProbe:
+      enabled: true
+      initialDelaySeconds: 10
+      periodSeconds: 30
+      timeoutSeconds: 20
+      failureThreshold: 6
+      successThreshold: 1
+
+    ## Configure extra options for startup probe
+    ## @param shardsvr.dataNode.startupProbe.enabled 启用启动探针
+    ## @param shardsvr.dataNode.startupProbe.initialDelaySeconds 启动探针初始延迟秒数
+    ## @param shardsvr.dataNode.startupProbe.periodSeconds 启动探针周期秒数
+    ## @param shardsvr.dataNode.startupProbe.timeoutSeconds 启动探针超时秒数
+    ## @param shardsvr.dataNode.startupProbe.failureThreshold 启动探针失败阈值
+    ## @param shardsvr.dataNode.startupProbe.successThreshold 启动探针成功阈值
+    ##
+    startupProbe:
+      enabled: false
+      initialDelaySeconds: 0
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 30
+      successThreshold: 1
+
+    ## @param shardsvr.dataNode.customLivenessProbe 自定义存活探针，覆盖默认配置
+    ##
+    customLivenessProbe: {}
+    ## @param shardsvr.dataNode.customReadinessProbe 自定义就绪探针，覆盖默认配置
+    ##
+    customReadinessProbe: {}
+    ## @param shardsvr.dataNode.customStartupProbe 自定义启动探针，覆盖默认配置
+    ##
+    customStartupProbe: {}
+
+  ## @section Shard configuration: Persistence parameters
+  ##
+
+  ## Enable persistence using Persistent Volume Claims
+  ##
+  persistence:
+    ## @param shardsvr.persistence.enabled 使用 PVC 持久化数据
+    ##
+    enabled: true
+    ## @param shardsvr.persistence.mountPath 卷挂载路径，使用不同 MongoDB&reg; 镜像时有用。
+    ##
+    mountPath: /bitnami/mongodb
+    ## @param shardsvr.persistence.subPath 要挂载的卷子目录（作为模板求值）
+    ## Useful in development environments and one PV for multiple services.
+    ##
+    subPath: ""
+    ## @param shardsvr.persistence.storageClass 后端 PVC 的存储类
+    ## 使用 nfs-storage（k8s-sigs.io/nfs-subdir-external-provisioner）
+    ##
+    storageClass: "nfs-storage"
+    ## @param shardsvr.persistence.accessModes 卷使用模式：只读或读写
+    ##
+    accessModes:
+      - ReadWriteOnce
+    ## @param shardsvr.persistence.size 持久化卷声明大小
+    ##
+    size: 8Gi
+    ## @param shardsvr.persistence.annotations 额外的卷注解
+    ##
+    annotations: {}
+    ## @param shardsvr.persistence.resourcePolicy 设为 "keep" 可避免 helm delete 时删除 PVC；留空则在 Chart 删除后删除 PVC
+    resourcePolicy: ""
+
+  ## @section Shard configuration: Arbiter parameters
+  ##
+
+  ## Properties for arbiter nodes
+  ##
+  arbiter:
+    ## @param shardsvr.arbiter.replicaCount 每个分片副本集中仲裁节点数量（第一个节点为主节点）
+    ##
+    replicaCount: 0
+    ## @param shardsvr.arbiter.hostAliases Deployment Pod 主机别名
+    ## https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
+    ##
+    hostAliases: []
+    ## @param shardsvr.arbiter.resources 配置 Pod 资源
+    ##
+    resources: {}
+    ## @param shardsvr.arbiter.mongodbExtraFlags MongoDB&reg; 附加命令行参数
+    ## Can be used to specify command line flags, for example:
+    ## mongodbExtraFlags:
+    ##  - "--wiredTigerCacheSizeGB=2"
+    ##
+    mongodbExtraFlags: []
+    ## @param shardsvr.arbiter.topologySpreadConstraints Pod 拓扑分布约束，用于跨故障域分布 Pod。作为模板求值
+    ##
+    topologySpreadConstraints: []
+    ## @param shardsvr.arbiter.priorityClassName Pod 优先级类名称
+    ## https://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/
+    ##
+    priorityClassName: ""
+    ## @param shardsvr.arbiter.podAffinityPreset 仲裁节点 Pod 亲和性预设。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+    ##
+    podAffinityPreset: ""
+    ## @param shardsvr.arbiter.podAntiAffinityPreset 仲裁节点 Pod 反亲和性预设。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+    ##
+    podAntiAffinityPreset: soft
+    ##
+    nodeAffinityPreset:
+      ## @param shardsvr.arbiter.nodeAffinityPreset.type 仲裁节点 Node 亲和性预设类型。如果设置了 `affinity` 则忽略。允许值：`soft` 或 `hard`
+      ##
+      type: ""
+      ## @param shardsvr.arbiter.nodeAffinityPreset.key 仲裁节点 Node 标签键。如果设置了 `affinity` 则忽略。
+      key: ""
+      ## @param shardsvr.arbiter.nodeAffinityPreset.values 仲裁节点 Node 标签值。如果设置了 `affinity` 则忽略。
+      values: []
+    ## @param shardsvr.arbiter.affinity 仲裁节点 Pod 分配的亲和性
+    ## You can set arbiterLoopId (or any other parameter) by setting the below code block under this 'affinity' section:
+    ## affinity:
+    ##   matchLabels:
+    ##     shard: "{{ .arbiterLoopId }}"
+    ##
+    ## Note: shardsvr.arbiter.podAffinityPreset, shardsvr.arbiter.podAntiAffinityPreset, and shardsvr.arbiter.nodeAffinityPreset will be ignored when it's set
+    ##
+    affinity: {}
+    ## @param shardsvr.arbiter.nodeSelector 仲裁节点 Node 标签（用于 Pod 分配）
+    ##
+    nodeSelector: {}
+    ## @param shardsvr.arbiter.tolerations 仲裁节点 Pod 分配的容忍度
+    ##
+    tolerations: []
+    ## @param shardsvr.arbiter.podManagementPolicy StatefulSet 的 Pod 管理策略，允许 parallel startup of pods
+    ##
+    podManagementPolicy: OrderedReady
+    ## @param shardsvr.arbiter.updateStrategy.type MongoDB&reg; 主、从、仲裁节点 StatefulSet 的更新策略
+    ##
+    updateStrategy:
+      type: RollingUpdate
+    ## @param shardsvr.arbiter.config MongoDB&reg; 配置文件
+    ##
+    config: ""
+    ## @param shardsvr.arbiter.configCM 包含 MongoDB&reg; 配置文件的 ConfigMap 名称（不能与 shardsvr.arbiter.config 同时使用）
+    ##
+    configCM: ""
+    ## @param shardsvr.arbiter.extraEnvVars 额外环境变量数组
+    ## For example:
+    ## extraEnvVars:
+    ##  - name: KIBANA_ELASTICSEARCH_URL
+    ##    value: test
+    ##
+    extraEnvVars: []
+    ## @param shardsvr.arbiter.extraEnvVarsCM 包含额外环境变量的 ConfigMap 名称
+    ##
+    extraEnvVarsCM: ""
+    ## @param shardsvr.arbiter.extraEnvVarsSecret 包含额外环境变量的 Secret 名称
+    ##
+    extraEnvVarsSecret: ""
+    ## @param shardsvr.arbiter.sidecars 向 Pod 添加边车容器
+    ## For example:
+    ## sidecars:
+    ##   - name: your-image-name
+    ##     image: your-image
+    ##     imagePullPolicy: Always
+    ##     ports:
+    ##       - name: portname
+    ##         containerPort: 1234
+    ##
+    sidecars: []
+    ## @param shardsvr.arbiter.initContainers 向 Pod 添加初始化容器
+    ## For example:
+    ## initcontainers:
+    ##   - name: your-image-name
+    ##     image: your-image
+    ##     imagePullPolicy: Always
+    ##
+    initContainers: []
+    ## @param shardsvr.arbiter.podAnnotations 额外的 Pod 注解
+    ##
+    podAnnotations: {}
+    ## @param shardsvr.arbiter.podLabels 额外的 Pod 标签
+    ##
+    podLabels: {}
+    ## @param shardsvr.arbiter.extraVolumes 额外卷数组
+    ##
+    extraVolumes: []
+    ## @param shardsvr.arbiter.extraVolumeMounts 额外卷挂载数组（通常与 extraVolumes 配合）
+    ##
+    extraVolumeMounts: []
+    ## @param shardsvr.arbiter.schedulerName 使用备用调度器，例如 "stork"。
+    ##
+    schedulerName: ""
+    ## K8s Service Account.
+    ##
+    serviceAccount:
+      ## @param shardsvr.arbiter.serviceAccount.create 是否为分片仲裁节点创建服务账号
+      ##
+      create: false
+      ## @param shardsvr.arbiter.serviceAccount.name 分片仲裁 Pod 使用的服务账号名称
+      ## If not set and create is true, a name is generated using the XXX.fullname template
+      ##
+      name: ""
+      ## @param shardsvr.arbiter.serviceAccount.annotations 额外的服务账号注解（作为模板求值）
+      ##
+      annotations: {}
+      ## @param shardsvr.arbiter.serviceAccount.automountServiceAccountToken 自动挂载服务账号 Token
+      ##
+      automountServiceAccountToken: true
+    ## @param shardsvr.arbiter.podSecurityContext.enabled 启用安全上下文
+    ## @param shardsvr.arbiter.podSecurityContext.fsGroup 容器组 ID
+    ##
+    podSecurityContext:
+      enabled: true
+      fsGroup: 1001
+    ## Configure Container Security Context
+    ## @param shardsvr.arbiter.containerSecurityContext.enabled 启用容器安全上下文
+    ## @param shardsvr.arbiter.containerSecurityContext.runAsUser 设置容器安全上下文 runAsUser
+    ## @param shardsvr.arbiter.containerSecurityContext.runAsNonRoot 设置容器安全上下文 runAsNonRoot
+    ## @param shardsvr.arbiter.containerSecurityContext.readOnlyRootFilesystem 设置容器安全上下文 runAsNonRoot
+    ##
+    containerSecurityContext:
+      enabled: true
+      runAsUser: 1001
+      runAsNonRoot: true
+      readOnlyRootFilesystem: false
+    ## @param shardsvr.arbiter.command 覆盖默认容器命令（使用自定义镜像时有用）
+    ##
+    command: []
+    ## @param shardsvr.arbiter.args 覆盖默认容器参数（使用自定义镜像时有用）
+    ##
+    args: []
+    ## @param shardsvr.arbiter.terminationGracePeriodSeconds Pod 优雅终止所需秒数
+    ##
+    terminationGracePeriodSeconds: ""
+    ## @param shardsvr.arbiter.lifecycleHooks 用于在启动前后自动配置仲裁容器
+    ##
+    lifecycleHooks: {}
+    ## @param shardsvr.arbiter.livenessProbe.enabled 启用存活探针
+    ## @param shardsvr.arbiter.livenessProbe.initialDelaySeconds 存活探针初始延迟秒数
+    ## @param shardsvr.arbiter.livenessProbe.periodSeconds 存活探针周期秒数
+    ## @param shardsvr.arbiter.livenessProbe.timeoutSeconds 存活探针超时秒数
+    ## @param shardsvr.arbiter.livenessProbe.failureThreshold 存活探针失败阈值
+    ## @param shardsvr.arbiter.livenessProbe.successThreshold 存活探针成功阈值
+    ##
+    livenessProbe:
+      enabled: true
+      initialDelaySeconds: 60
+      periodSeconds: 30
+      timeoutSeconds: 20
+      failureThreshold: 2
+      successThreshold: 1
+    ## Configure extra options for readiness probe
+    ## @param shardsvr.arbiter.readinessProbe.enabled 启用就绪探针
+    ## @param shardsvr.arbiter.readinessProbe.initialDelaySeconds 就绪探针初始延迟秒数
+    ## @param shardsvr.arbiter.readinessProbe.periodSeconds 就绪探针周期秒数
+    ## @param shardsvr.arbiter.readinessProbe.timeoutSeconds 就绪探针超时秒数
+    ## @param shardsvr.arbiter.readinessProbe.failureThreshold 就绪探针失败阈值
+    ## @param shardsvr.arbiter.readinessProbe.successThreshold 就绪探针成功阈值
+    ##
+    readinessProbe:
+      enabled: true
+      initialDelaySeconds: 10
+      periodSeconds: 30
+      timeoutSeconds: 20
+      failureThreshold: 6
+      successThreshold: 1
+
+    ## Configure extra options for startup probe
+    ## @param shardsvr.arbiter.startupProbe.enabled 启用启动探针
+    ## @param shardsvr.arbiter.startupProbe.initialDelaySeconds 启动探针初始延迟秒数
+    ## @param shardsvr.arbiter.startupProbe.periodSeconds 启动探针周期秒数
+    ## @param shardsvr.arbiter.startupProbe.timeoutSeconds 启动探针超时秒数
+    ## @param shardsvr.arbiter.startupProbe.failureThreshold 启动探针失败阈值
+    ## @param shardsvr.arbiter.startupProbe.successThreshold 启动探针成功阈值
+    ##
+    startupProbe:
+      enabled: false
+      initialDelaySeconds: 0
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 30
+      successThreshold: 1
+
+    ## @param shardsvr.arbiter.customLivenessProbe 自定义存活探针，覆盖默认配置
+    ##
+    customLivenessProbe: {}
+    ## @param shardsvr.arbiter.customReadinessProbe 自定义就绪探针，覆盖默认配置
+    ##
+    customReadinessProbe: {}
+    ## @param shardsvr.arbiter.customStartupProbe 自定义启动探针，覆盖默认配置
+    ##
+    customStartupProbe: {}
+## @section Metrics parameters
+##
+
+metrics:
+  ## @param metrics.enabled 启动边车 Prometheus Exporter
+  ##
+  enabled: false
+  ## @param metrics.image.registry MongoDB&reg; Exporter 镜像仓库
+  ## @param metrics.image.repository MongoDB&reg; Exporter 镜像名称
+  ## @param metrics.image.tag MongoDB&reg; Exporter 镜像标签
+  ## @param metrics.image.digest MongoDB&reg; Exporter 镜像摘要（格式 sha256:aa....）。注意：设置后将覆盖 tag
+  ## @param metrics.image.pullPolicy MongoDB&reg; Exporter 镜像拉取策略
+  ## @param metrics.image.pullSecrets MongoDB&reg; Exporter 镜像拉取 Secret
+  ##
+  image:
+    registry: docker.io
+    repository: bitnami/mongodb-exporter
+    tag: 0.39.0-debian-11-r106
+    digest: ""
+    pullPolicy: Always
+    ## Optionally specify an array of imagePullSecrets.
+    ## Secrets must be manually created in the namespace.
+    ## e.g:
+    ## pullSecrets:
+    ##   - myRegistryKeySecretName
+    ##
+    pullSecrets: []
+  ## @param metrics.useTLS 是否使用 TLS 连接 MongoDB&reg;
+  ##
+  useTLS: false
+  ## @param metrics.extraArgs 监控 Exporter 的附加参数字符串
+  ##
+  extraArgs: ""
+  ## @param metrics.resources 监控 Exporter 资源请求与限制
+  ##
+  resources: {}
+  ## @param metrics.containerSecurityContext.enabled 启用容器安全上下文
+  ## @param metrics.containerSecurityContext.runAsUser 设置容器安全上下文 runAsUser
+  ## @param metrics.containerSecurityContext.runAsNonRoot 设置容器安全上下文 runAsNonRoot
+  ## @param metrics.containerSecurityContext.readOnlyRootFilesystem 设置容器安全上下文 runAsNonRoot
+  ##
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1001
+    runAsNonRoot: true
+    readOnlyRootFilesystem: false
+  ## Metrics exporter liveness probe
+  ## @param metrics.livenessProbe.enabled 启用存活探针
+  ## @param metrics.livenessProbe.initialDelaySeconds 存活探针初始延迟秒数
+  ## @param metrics.livenessProbe.periodSeconds 存活探针周期秒数
+  ## @param metrics.livenessProbe.timeoutSeconds 存活探针超时秒数
+  ## @param metrics.livenessProbe.failureThreshold 存活探针失败阈值
+  ## @param metrics.livenessProbe.successThreshold 存活探针成功阈值
+  ##
+  livenessProbe:
+    enabled: false
+    initialDelaySeconds: 15
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+    successThreshold: 1
+  ## Metrics exporter liveness and readiness probes
+  ## @param metrics.readinessProbe.enabled 启用就绪探针
+  ## @param metrics.readinessProbe.initialDelaySeconds 就绪探针初始延迟秒数
+  ## @param metrics.readinessProbe.periodSeconds 就绪探针周期秒数
+  ## @param metrics.readinessProbe.timeoutSeconds 就绪探针超时秒数
+  ## @param metrics.readinessProbe.failureThreshold 就绪探针失败阈值
+  ## @param metrics.readinessProbe.successThreshold 就绪探针成功阈值
+  ##
+  readinessProbe:
+    enabled: false
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 1
+    failureThreshold: 3
+    successThreshold: 1
+  ## Configure extra options for startup probe
+  ## @param metrics.startupProbe.enabled 启用启动探针
+  ## @param metrics.startupProbe.initialDelaySeconds 启动探针初始延迟秒数
+  ## @param metrics.startupProbe.periodSeconds 启动探针周期秒数
+  ## @param metrics.startupProbe.timeoutSeconds 启动探针超时秒数
+  ## @param metrics.startupProbe.failureThreshold 启动探针失败阈值
+  ## @param metrics.startupProbe.successThreshold 启动探针成功阈值
+  ##
+  startupProbe:
+    enabled: false
+    initialDelaySeconds: 0
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 15
+    successThreshold: 1
+
+  ## @param metrics.customLivenessProbe 自定义存活探针，覆盖默认配置
+  ##
+  customLivenessProbe: {}
+  ## @param metrics.customReadinessProbe 自定义就绪探针，覆盖默认配置
+  ##
+  customReadinessProbe: {}
+  ## @param metrics.customStartupProbe 自定义启动探针，覆盖默认配置
+  ##
+  customStartupProbe: {}
+  ## @param metrics.containerPorts.metrics Prometheus 指标容器端口
+  ##
+  containerPorts:
+    metrics: 9216
+  ## @param metrics.podAnnotations [object] 监控 Exporter pod Annotation
+  ##
+  podAnnotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "{{ .Values.metrics.containerPort }}"
+  ## Prometheus Service Monitor
+  ##      https://github.com/coreos/prometheus-operator/blob/master/Documentation/api.md#endpoint
+  ##
+  podMonitor:
+    ## @param metrics.podMonitor.enabled 创建 PodMonitor 资源，用于通过 PrometheusOperator 抓取指标
+    ##
+    enabled: false
+    ## @param metrics.podMonitor.namespace PodMonitor 资源应创建到的命名空间
+    ##
+    namespace: monitoring
+    ## @param metrics.podMonitor.interval 指定指标抓取间隔
+    ##
+    interval: 30s
+    ## @param metrics.podMonitor.scrapeTimeout 指定抓取超时时间
+    ## e.g:
+    ## scrapeTimeout: 30s
+    ##
+    scrapeTimeout: ""
+    ## @param metrics.podMonitor.additionalLabels 附加标签，可用于让 Prometheus 发现 PodMonitor
+    ##
+    additionalLabels: {}

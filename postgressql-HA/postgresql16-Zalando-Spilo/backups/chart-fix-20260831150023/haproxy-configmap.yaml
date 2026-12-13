@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pg.fullname" . }}-haproxy
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+data:
+  haproxy.cfg: |
+    global
+      maxconn 1000
+      log stdout format raw local0
+
+    defaults
+      mode tcp
+      log global
+      retries 3
+      timeout client 30m
+      timeout connect 4s
+      timeout server 30m
+      timeout check 5s
+      timeout http-request 10s
+
+    listen stats
+      bind *:8404
+      mode http
+      stats enable
+      stats uri /
+      stats refresh 10s
+
+    listen primary
+      bind *:5000
+      option httpchk GET /primary
+      http-check expect status 200
+      default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
+      {{- $fullname := include "pg.fullname" . }}
+      {{- $replicas := int .Values.replicaCount }}
+      {{- $port := int .Values.ports.postgresql }}
+      {{- $patroniPort := int .Values.ports.patroni }}
+      {{- range $i := until $replicas }}
+      server pg{{ $i }} {{ $fullname }}-{{ $i }}.{{ $fullname }}-headless:{{ $port }} check port {{ $patroniPort }}
+      {{- end }}
+
+    listen replicas
+      bind *:5001
+      balance roundrobin
+      option httpchk GET /replica
+      http-check expect status 200
+      default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
+      {{- range $i := until $replicas }}
+      server pg{{ $i }} {{ $fullname }}-{{ $i }}.{{ $fullname }}-headless:{{ $port }} check port {{ $patroniPort }}
+      {{- end }}

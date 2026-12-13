@@ -1,0 +1,36 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ (index .Values "pxc-db").fullnameOverride }}-proxysql
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+spec:
+  podSelector:
+    matchLabels:
+      mysql-entry: proxysql
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- if .Values.networkPolicy.allowSameNamespace }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace | quote }}
+        {{- end }}
+        {{- if .Values.networkPolicy.allowLabeledNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              mysql-client-access: "true"
+        {{- end }}
+        {{- if .Values.networkPolicy.externalCIDRs }}
+        {{- range .Values.networkPolicy.externalCIDRs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 3306
+{{- end }}

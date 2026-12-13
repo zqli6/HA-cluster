@@ -32,6 +32,10 @@ app.kubernetes.io/name: {{ include "pg.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
+{{- define "pg.clusterName" -}}
+{{- default (include "pg.fullname" .) .Values.patroni.scope | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
 {{- define "pg.headlessName" -}}
 {{- printf "%s-headless" (include "pg.fullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}

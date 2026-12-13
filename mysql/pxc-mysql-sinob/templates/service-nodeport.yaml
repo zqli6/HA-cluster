@@ -1,0 +1,23 @@
+{{- if .Values.externalAccess.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ (index .Values "pxc-db").fullnameOverride }}-proxysql-external
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+    app.kubernetes.io/component: proxysql
+spec:
+  type: {{ .Values.externalAccess.type }}
+  externalTrafficPolicy: Cluster
+  selector:
+    mysql-entry: proxysql
+  ports:
+    - name: mysql
+      protocol: TCP
+      port: 3306
+      targetPort: 3306
+      {{- if eq .Values.externalAccess.type "NodePort" }}
+      nodePort: {{ .Values.externalAccess.nodePort }}
+      {{- end }}
+{{- end }}

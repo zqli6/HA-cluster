@@ -1,0 +1,79 @@
+{{- if .Values.initSql.enabled }}
+{{- if not .Values.initSql.databases }}
+{{- fail "initSql.enabled=true 时必须至少配置一个 initSql.databases 条目" }}
+{{- end }}
+{{- range $db := .Values.initSql.databases }}
+{{- if not (regexMatch "^[A-Za-z0-9_$]+$" $db.name) }}
+{{- fail (printf "数据库名称不合法：%s，仅允许字母、数字、下划线和美元符号" $db.name) }}
+{{- end }}
+{{- if or (contains ".." $db.file) (hasPrefix "/" $db.file) }}
+{{- fail (printf "SQL 文件路径不合法：%s，必须是镜像 SQL 目录下的相对路径" $db.file) }}
+{{- end }}
+{{- end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-init-sql
+  namespace: {{ .Release.Namespace | quote }}
+  annotations:
+    # 仅在 Helm Release 首次安装后执行；普通 helm upgrade 不会重复导入。
+    helm.sh/hook: post-install
+    helm.sh/hook-weight: "10"
+    # 成功后清理 Job；失败时保留以便查看日志。
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+    app.kubernetes.io/component: init-sql
+spec:
+  # 大文件导入失败后不自动从头重试，避免部分 SQL 已提交后重复执行。
+  backoffLimit: {{ .Values.initSql.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.initSql.waitTimeoutSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Release.Name }}-init-sql
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: mysql-init
+          # 该镜像内同时包含 mysql/mysqladmin 客户端和 /opt/init-sql 下的 SQL 文件。
+          image: {{ .Values.initSql.image.repository }}:{{ .Values.initSql.image.tag }}
+          imagePullPolicy: {{ .Values.initSql.image.pullPolicy }}
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: root
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              host="{{ (index .Values "pxc-db").fullnameOverride }}-proxysql"
+              sql_base="{{ .Values.initSql.sqlBasePath }}"
+              echo "等待 ProxySQL 服务 ${host}:3306 可连接"
+              deadline=$(( $(date +%s) + {{ .Values.initSql.waitTimeoutSeconds }} ))
+              until mysqladmin ping -h "${host}" -P 3306 -uroot -p"${MYSQL_ROOT_PASSWORD}" --connect-timeout=5 >/dev/null 2>&1; do
+                if [ "$(date +%s)" -ge "${deadline}" ]; then
+                  echo "等待 ProxySQL 超时" >&2
+                  exit 1
+                fi
+                sleep 5
+              done
+{{- range $index, $db := .Values.initSql.databases }}
+              sql_file="${sql_base}/{{ $db.file }}"
+              if [ ! -r "${sql_file}" ]; then
+                echo "SQL 文件不存在或不可读：${sql_file}" >&2
+                exit 1
+              fi
+              echo "[{{ add1 $index }}/{{ len $.Values.initSql.databases }}] 创建并导入数据库：{{ $db.name }}，文件：${sql_file}"
+              mysql -h "${host}" -P 3306 -uroot -p"${MYSQL_ROOT_PASSWORD}" \
+                --connect-timeout=10 --max_allowed_packet=64M \
+                -e "CREATE DATABASE IF NOT EXISTS {{ $db.name }} DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+              mysql -h "${host}" -P 3306 -uroot -p"${MYSQL_ROOT_PASSWORD}" \
+                --connect-timeout=10 --max_allowed_packet=64M \
+                "{{ $db.name }}" < "${sql_file}"
+              echo "数据库 {{ $db.name }} 导入完成"
+{{- end }}
+              echo "全部数据库初始化完成"
+{{- end }}

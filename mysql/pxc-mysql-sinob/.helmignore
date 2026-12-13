@@ -1,0 +1,6 @@
+# 初始化镜像的构建上下文和离线镜像不属于 Helm Chart。
+# SQL 已打入 mysql-pxc-init 镜像，Helm Release 不需要保存副本。
+init-image/
+
+# 本地备份不纳入 Helm Release。
+*.before-*

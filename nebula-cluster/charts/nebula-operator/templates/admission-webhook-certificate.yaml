@@ -1,0 +1,31 @@
+{{- if and (or .Values.admissionWebhook.contollerManagerAdmissionWebhook.create .Values.admissionWebhook.autoscalerAdmissionWebhook.create) .Values.admissionWebhook.useCertManager }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ template "admission-webhook.name" . }}-cert
+  namespace: {{ template "nebula-operator.namespace" . }}
+  labels:
+  {{- include "admission-webhook.labels" . | nindent 4 }}
+spec:
+  dnsNames:
+    - {{ template "controller-manager-admission-webhook.name" . }}-service.{{ template "nebula-operator.namespace" . }}.svc
+    - {{ template "controller-manager-admission-webhook.name" . }}-service.{{ template "nebula-operator.namespace" . }}.svc.{{ default "cluster.local" .Values.kubernetesClusterDomain }}
+    - {{ template "autoscaler-admission-webhook.name" . }}-service.{{ template "nebula-operator.namespace" . }}.svc
+    - {{ template "autoscaler-admission-webhook.name" . }}-service.{{ template "nebula-operator.namespace" . }}.svc.{{ default "cluster.local" .Values.kubernetesClusterDomain }}
+  issuerRef:
+    kind: Issuer
+    name: {{ template "admission-webhook.name" . }}-issuer
+  secretName: {{ template "admission-webhook.name" . }}-secret
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ template "admission-webhook.name" . }}-issuer
+  namespace: {{ template "nebula-operator.namespace" . }}
+  labels:
+  {{- include "admission-webhook.labels" . | nindent 4 }}
+spec:
+  selfSigned: {}
+{{- end }}
+

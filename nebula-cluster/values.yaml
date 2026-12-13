@@ -1,0 +1,224 @@
+nebula:
+  version: v3.8.0
+  imagePullPolicy: IfNotPresent
+  storageClassName: ""
+  enablePVReclaim: false
+  enableBR: false
+  enableForceUpdate: false
+  schedulerName: default-scheduler # nebula-scheduler
+  topologySpreadConstraints:
+  - topologyKey: "kubernetes.io/hostname"
+    whenUnsatisfiable: "ScheduleAnyway"
+  logRotate: {}
+  reference:
+    name: statefulsets.apps
+    version: v1
+  graphd:
+    image: vesoft/nebula-graphd
+    replicas: 2
+    serviceType: NodePort
+    env: []
+    config: {}
+    resources:
+      requests:
+        cpu: "128m"
+        memory: "512Mi"
+      limits:
+        cpu: "256m"
+        memory: "1024Mi"
+    logVolume:
+      enable: false
+      storage: "20Gi"
+    podLabels: {}
+    podAnnotations: {}
+    securityContext: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    readinessProbe: {}
+    livenessProbe: {}
+    initContainers: []
+    sidecarContainers: []
+    volumes: []
+    volumeMounts: []
+
+  metad:
+    image: vesoft/nebula-metad
+    replicas: 3
+    env: []
+    config: {}
+    resources:
+      requests:
+        cpu: "256m"
+        memory: "512Mi"
+      limits:
+        cpu: "512m"
+        memory: "1024Mi"
+    logVolume:
+      enable: false
+      storage: "500Mi"
+    dataVolume:
+      storage: "2Gi"
+    licenseManagerURL: ""
+    license: {}
+    podLabels: {}
+    podAnnotations: {}
+    securityContext: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    readinessProbe: {}
+    livenessProbe: {}
+    initContainers: []
+    sidecarContainers: []
+    volumes: []
+    volumeMounts: []
+
+  storaged:
+    image: vesoft/nebula-storaged
+    replicas: 3
+    env: []
+    config: {}
+    resources:
+      requests:
+        cpu: "256m"
+        memory: "512Mi"
+      limits:
+        cpu: "512m"
+        memory: "1024Mi"
+    logVolume:
+      enable: false
+      storage: "500Mi"
+    dataVolumes:
+    - storage: "10Gi"
+    enableAutoBalance: false
+    podLabels: {}
+    podAnnotations: {}
+    securityContext: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    readinessProbe: {}
+    livenessProbe: {}
+    initContainers: []
+    sidecarContainers: []
+    volumes: []
+    volumeMounts: []
+
+  exporter:
+    image: vesoft/nebula-stats-exporter
+    version: v3.3.0
+    replicas: 1
+    env: []
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "200m"
+        memory: "256Mi"
+    podLabels: {}
+    podAnnotations: {}
+    securityContext: {}
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+    readinessProbe: {}
+    livenessProbe: {}
+    initContainers: []
+    sidecarContainers: []
+    volumes: []
+    volumeMounts: []
+    maxRequests: 20
+
+  agent:
+    image: vesoft/nebula-agent
+    version: latest
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "512Mi"
+      limits:
+        cpu: "200m"
+        memory: "1024Mi"
+    env: []
+    volumeMounts: []
+
+  # Console 仅为命令行客户端，不是 Nebula 核心组件；离线环境默认不部署。
+  console:
+    enabled: false
+    username: root
+    password: 5pX!8b.N7f3j
+    image: vesoft/nebula-console
+    version: v3.6.0
+    nodeSelector: {}
+
+  alpineImage: docker.m.daocloud.io/vesoft/nebula-alpine:latest
+
+  sslCerts: {}
+
+  coredumpPreservation:
+    maxTimeKept: 72h
+    enable: true
+    volumeSize: 5Gi
+    
+# Note: for all 3 components, specifying positive integers for both minAvailable and maxUnavailable will result in minAvailable being used.
+# Please specify any negitive interger for minAvailable (i.e. -1) and a positive integer for maxUnavailable to use maxUnavailable instead.
+pdb:
+  graphd:
+    enable: false
+    minAvailable: 2
+    maxUnavailable: 1
+  metad:
+    enable: false
+    minAvailable: 3
+    maxUnavailable: 1
+  storaged:
+    enable: false
+    minAvailable: 3
+    maxUnavailable: 1
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Nebula Graph Studio 网页管理界面配置。
+nebulaStudio:
+  enabled: true
+  image:
+    repository: docker.io/vesoft/nebula-graph-studio
+    tag: v3.10.0
+    pullPolicy: IfNotPresent
+  replicas: 1
+  service:
+    type: NodePort
+    port: 7001
+    nodePort: 30701
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "512Mi"
+    limits:
+      cpu: "300m"
+      memory: "1024Mi"
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# 内置 Nebula Operator 配置：当前集群使用默认调度器，不启用额外 Scheduler 和 Autoscaler Webhook。
+# 离线环境使用 IfNotPresent，镜像需提前导入所有可能调度 Operator 的节点。
+nebula-operator:
+  image:
+    nebulaOperator:
+      image: vesoft/nebula-operator:v1.8.8
+      imagePullPolicy: IfNotPresent
+  controllerManager:
+    replicas: 1
+  admissionWebhook:
+    contollerManagerAdmissionWebhook:
+      create: false
+    autoscalerAdmissionWebhook:
+      create: false
+    useCertManager: false
+  scheduler:
+    create: false

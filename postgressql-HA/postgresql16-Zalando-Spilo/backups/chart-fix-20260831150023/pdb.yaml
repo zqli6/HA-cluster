@@ -1,0 +1,28 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pg.fullname" . }}-postgresql
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+    component: postgresql
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.postgresql.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "pg.selectorLabels" . | nindent 6 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pg.fullname" . }}-haproxy
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+    component: haproxy
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.haproxy.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "pg.selectorLabels" . | nindent 6 }}
+      component: haproxy
+{{- end }}

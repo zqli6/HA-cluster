@@ -10,6 +10,19 @@ data:
       maxconn 1000
       log stdout format raw local0
 
+    {{- /* 只有显式给出 kube-dns IP 时才输出 resolvers，否则 nameserver 会变成 ":53" 让 HAProxy 启动失败 */}}
+    {{- $dns := .Values.haproxy.dnsResolver.nameserver }}
+    {{- $useDns := and .Values.haproxy.dnsResolver.enabled $dns }}
+    {{- if $useDns }}
+    resolvers k8s
+      nameserver dns1 {{ $dns }}:53
+      hold valid {{ .Values.haproxy.dnsResolver.validTtl }}
+      hold obsolete 30s
+      resolve_retries {{ .Values.haproxy.dnsResolver.resolveRetries }}
+      timeout retry {{ .Values.haproxy.dnsResolver.timeoutRetry }}
+      accepted_payload_size 8192
+    {{- end }}
+
     defaults
       mode tcp
       log global
@@ -31,13 +44,13 @@ data:
       bind *:5000
       option httpchk GET /primary
       http-check expect status 200
-      default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
+      default-server init-addr libc,none inter 3s fall 3 rise 2 on-marked-down shutdown-sessions{{ if $useDns }} resolvers k8s resolve-prefer ipv4{{ end }}
       {{- $fullname := include "pg.fullname" . }}
       {{- $replicas := int .Values.replicaCount }}
       {{- $port := int .Values.ports.postgresql }}
       {{- $patroniPort := int .Values.ports.patroni }}
       {{- range $i := until $replicas }}
-      server pg{{ $i }} {{ $fullname }}-{{ $i }}.{{ $fullname }}-headless:{{ $port }} check port {{ $patroniPort }}
+      server pg{{ $i }} {{ $fullname }}-{{ $i }}.{{ $fullname }}-headless.{{ $.Release.Namespace }}.svc.cluster.local:{{ $port }} check port {{ $patroniPort }}
       {{- end }}
 
     listen replicas
@@ -45,7 +58,7 @@ data:
       balance roundrobin
       option httpchk GET /replica
       http-check expect status 200
-      default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
+      default-server init-addr libc,none inter 3s fall 3 rise 2 on-marked-down shutdown-sessions{{ if $useDns }} resolvers k8s resolve-prefer ipv4{{ end }}
       {{- range $i := until $replicas }}
-      server pg{{ $i }} {{ $fullname }}-{{ $i }}.{{ $fullname }}-headless:{{ $port }} check port {{ $patroniPort }}
+      server pg{{ $i }} {{ $fullname }}-{{ $i }}.{{ $fullname }}-headless.{{ $.Release.Namespace }}.svc.cluster.local:{{ $port }} check port {{ $patroniPort }}
       {{- end }}

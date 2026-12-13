@@ -1,0 +1,109 @@
+# Nacos 2.2.3 官方 Helm Chart 配置
+# 生产环境请将敏感信息放入 Kubernetes Secret，不要直接写入本文件。
+
+nameOverride: ""
+fullnameOverride: ""
+imagePullSecrets: []
+
+# 当前部署为 3 节点集群；Nacos 集群建议使用奇数副本。
+global:
+  mode: cluster
+
+nacos:
+  image:
+    repository: nacos/nacos-server
+    tag: v2.2.3
+    pullPolicy: IfNotPresent
+  # 使用自定义镜像 Tag 时可显式指定 majorVersion: "2"
+  majorVersion: "2"
+  replicaCount: 3
+  podManagementPolicy: Parallel
+  domainName: cluster.local
+  preferHostMode: hostname
+  serverPort: 8848
+  # Nacos 集群节点自动发现插件,通过 Kubernetes Service 和 DNS 自动发现集群节点，避免手工维护固定的节点名称
+  #  它主要完成：
+  # 查询 Kubernetes Service；
+  # 获取 Nacos Pod 地址；
+  # 生成或维护集群成员信息；
+  # 帮助 Nacos 节点自动加入集群；
+  # 支持 StatefulSet Pod 的动态发现
+  plugin:
+    enable: true
+    image:
+      repository: nacos/nacos-peer-finder-plugin
+      tag: 1.1
+      pullPolicy: IfNotPresent
+  probe:
+    startupDelaySeconds: 30
+    failureThreshold: 60
+  auth:
+    enabled: true
+    # Nacos 2.x 要求 Base64 编码且至少 32 字节的 Token。
+    token: "l0BUHuKUQ/01pxo7IhLVWh4BkArxc9NYS/ojnkb4cUI="
+    identityKey: serverIdentity
+    identityValue: security
+  storage:
+    type: mysql
+    db:
+      host: pxc-mysql-proxysql.ai.svc.cluster.local
+      name: nacos
+      port: 3306
+      username: root
+      password: "5pX!8b.N7f3j"
+      param: characterEncoding=utf8&connectTimeout=5000&socketTimeout=10000&useSSL=false&allowPublicKeyRetrieval=true
+
+persistence:
+  enabled: true
+  data:
+    accessModes:
+      - ReadWriteOnce
+    storageClassName: nfs-storage
+    resources:
+      requests:
+        storage: 20Gi
+
+service:
+  type: NodePort
+  port: 8848
+  nodePort: 31002
+  grpcNodePort: 31003
+  raftNodePort: 31004
+  labels: {}
+  annotations: {}
+
+ingress:
+  enabled: false
+  apiVersion: networking.k8s.io/v1
+  ingressClassName: nginx
+  annotations: {}
+  hosts:
+    - host: nacos.example.com
+  tls: []
+
+pdb:
+  enabled: true
+  minAvailable: 2
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 2Gi
+  limits:
+    cpu: 1000m
+    memory: 4Gi
+
+annotations: {}
+nodeSelector: {}
+tolerations: []
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: nacos
+            app.kubernetes.io/instance: nacos
+        topologyKey: kubernetes.io/hostname
+
+topologySpreadConstraints: []
+terminationGracePeriodSeconds: 60

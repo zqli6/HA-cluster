@@ -1,0 +1,13 @@
+PXC 一键式 Helm 部署完成。
+
+查看状态：
+  kubectl get pxc,pods,svc,pvc -n {{ .Release.Namespace }}
+
+业务连接地址：
+  {{ (index .Values "pxc-db").fullnameOverride }}-proxysql.{{ .Release.Namespace }}.svc.cluster.local:3306
+
+Root 密码：
+  kubectl get secret {{ .Values.secrets.name }} -n {{ .Release.Namespace }} -o jsonpath='{.data.root}' | base64 -d; echo
+
+其他命名空间需要访问时，为该命名空间添加标签：
+  kubectl label namespace <业务命名空间> mysql-client-access=true --overwrite

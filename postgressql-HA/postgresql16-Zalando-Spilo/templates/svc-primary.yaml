@@ -13,7 +13,7 @@ spec:
       targetPort: postgresql
   selector:
     app.kubernetes.io/name: {{ include "pg.name" . }}
-    cluster-name: {{ .Values.patroni.scope }}
+    cluster-name: {{ include "pg.clusterName" . }}
     spilo-role: master
 ---
 # 从库入口（只读查询连这个）
@@ -31,5 +31,5 @@ spec:
       targetPort: postgresql
   selector:
     app.kubernetes.io/name: {{ include "pg.name" . }}
-    cluster-name: {{ .Values.patroni.scope }}
+    cluster-name: {{ include "pg.clusterName" . }}
     spilo-role: replica

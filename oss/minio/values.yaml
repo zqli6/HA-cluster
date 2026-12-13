@@ -1,0 +1,337 @@
+# 资源命名覆盖。通常保持为空，避免破坏 Helm Release 的资源命名规则。
+nameOverride: ""
+fullnameOverride: ""
+
+# Kubernetes 集群域名；非默认集群域名时必须修改。
+clusterDomain: cluster.local
+
+# MinIO 服务端镜像。生产升级前应验证数据格式和客户端兼容性。
+image:
+  repository: quay.io/minio/minio
+  tag: RELEASE.2024-12-18T13-15-44Z
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# MinIO Client 镜像，仅用于安装后的 Bucket、用户和策略初始化 Job。
+mcImage:
+  repository: quay.io/minio/mc
+  tag: RELEASE.2024-11-21T17-21-54Z
+  pullPolicy: IfNotPresent
+
+# 部署模式：distributed 为分布式，standalone 为单节点。生产建议使用 distributed。
+mode: distributed
+additionalLabels: {}
+additionalAnnotations: {}
+
+# Secret 或 ConfigMap 变化时是否跳过 Pod 自动滚动。通常保持 false。
+ignoreChartChecksums: false
+
+# 传递给 minio server 的额外启动参数。
+extraArgs: []
+extraVolumes: []
+extraVolumeMounts: []
+extraContainers: []
+
+# S3 API 与管理控制台的容器端口。
+minioAPIPort: "9000"
+minioConsolePort: "9001"
+deploymentUpdate:
+  type: RollingUpdate
+  maxUnavailable: 0
+  maxSurge: 100%
+statefulSetUpdate:
+  updateStrategy: RollingUpdate
+priorityClassName: ""
+runtimeClassName: ""
+
+# Root 凭据。生产环境不要直接写在 values 中，优先使用 existingSecret。
+rootUser: "admin"
+rootPassword: "5pX!8b.N7f3j"
+
+# 已有凭据 Secret，必须包含 rootUser 和 rootPassword 两个 key。
+existingSecret: ""
+
+# 证书和数据挂载路径。数据路径部署后不建议修改。
+certsPath: "/etc/minio/certs/"
+configPathmc: "/etc/minio/mc/"
+mountPath: "/export"
+bucketRoot: ""
+
+# 集群拓扑：每节点磁盘数、副本数和池数量。部署后不可随意修改。
+drivesPerNode: 1
+replicas: 4
+pools: 1
+
+# TLS 配置。启用后 certSecret 必须包含 public.crt 和 private.key。
+tls:
+  enabled: false
+  certSecret: ""
+  publicCrt: public.crt
+  privateKey: private.key
+
+# 自签名证书或私有 CA 场景下，用此 Secret 注入可信 CA。
+trustedCertsSecret: ""
+
+# 持久化存储。生产环境应使用低延迟、高吞吐且故障域明确的存储。
+persistence:
+  enabled: true
+  annotations: {}
+  existingClaim: ""
+  storageClass: nfs-storage
+  volumeName: ""
+  accessMode: ReadWriteOnce
+  size: 30Gi
+  subPath: ""
+
+# S3 API Service。仅供集群内部访问，业务应使用 http://minio:9000。
+service:
+  # S3 API Service 名称。避免生成 MINIO_PORT 环境变量与 Milvus 配置冲突。
+  name: minio-api
+  type: ClusterIP
+  clusterIP: ~
+  port: "9000"
+  nodePort: 32000
+  loadBalancerIP: ~
+  externalIPs: []
+  annotations: {}
+  loadBalancerSourceRanges: []
+  externalTrafficPolicy: Cluster
+
+# S3 API Ingress，默认关闭。
+ingress:
+  enabled: false
+  ingressClassName: ~
+  labels: {}
+  annotations: {}
+  path: /
+  hosts:
+    - minio-example.local
+  tls: []
+
+# MinIO Console Service。仅暴露 Console 端口，建议配合来源限制。
+consoleService:
+  type: NodePort
+  clusterIP: ~
+  port: "9001"
+  nodePort: 32001
+  loadBalancerIP: ~
+  externalIPs: []
+  annotations: {}
+  loadBalancerSourceRanges: []
+  externalTrafficPolicy: Cluster
+
+# MinIO Console Ingress，默认关闭。
+consoleIngress:
+  enabled: false
+  ingressClassName: ~
+  labels: {}
+  annotations: {}
+  path: /
+  hosts:
+    - console.minio-example.local
+  tls: []
+
+# Pod 调度配置。分布式部署建议将实例分散到不同节点或可用区。
+nodeSelector: {}
+tolerations: []
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchLabels:
+            app: minio
+            release: minio
+        topologyKey: kubernetes.io/hostname
+topologySpreadConstraints: []
+
+# Pod 安全上下文。持久化启用时默认以 UID/GID 1000 运行。
+securityContext:
+  enabled: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: "OnRootMismatch"
+
+# 容器安全上下文。启用只读根文件系统前应验证镜像运行需求。
+containerSecurityContext:
+  readOnlyRootFilesystem: false
+podAnnotations: {}
+podLabels: {}
+
+# 资源配置。生产环境应根据容量和并发压测结果调整。
+resources:
+  requests:
+    cpu: "512m"
+    memory: 2Gi
+  limits:
+    cpu: "1"
+    memory: 4Gi
+
+# 以下资源由 mc 初始化 Job 创建；若由外部系统管理，请保持为空。
+policies: []
+makePolicyJob:
+  securityContext:
+    enabled: false
+    runAsUser: 1000
+    runAsGroup: 1000
+  resources:
+    requests:
+      memory: 128Mi
+  exitCommand: ""
+
+# 警告：默认示例用户 console/console123 仅适合测试，生产必须删除或覆盖。
+# consoleAdmin 是 MinIO 内置管理员策略，可登录 Console 并管理用户、策略、Bucket 和集群配置；不要分配给业务应用账号。
+# accessKey 不要与 rootUser 重名，secretKey 建议通过 existingSecret 引用，避免明文密码进入 Helm 历史。
+users:
+  - accessKey: consoleadmin
+    secretKey: "5pX!8b.N7f3j"
+    policy: consoleAdmin
+  - accessKey: minioadmin
+    secretKey: "vd7slFjpzROngQmYhwboTx7zXhO/a"
+    policy: readwrite
+makeUserJob:
+  securityContext:
+    enabled: false
+    runAsUser: 1000
+    runAsGroup: 1000
+  resources:
+    requests:
+      memory: 128Mi
+  exitCommand: ""
+svcaccts: []
+makeServiceAccountJob:
+  securityContext:
+    enabled: false
+    runAsUser: 1000
+    runAsGroup: 1000
+  resources:
+    requests:
+      memory: 128Mi
+  exitCommand: ""
+
+# 安装后需要自动创建的 Bucket；为空则不创建。
+# 多个 Bucket 按 YAML 数组逐项配置，例如：
+# buckets:
+#   - name: app-data
+#     policy: none          # 匿名访问策略：none/download/upload/public，生产建议 none
+# 值           含义                      匿名能力
+# none       私有（默认）    无任何匿名访问，必须带 AK/SK
+# download   只读公开        匿名可 GET/下载
+# upload     只写公开        匿名可 PUT/上传
+# public     读写公开        匿名可读可写（download + upload）
+#     purge: false          # 是否清空已有数据；生产必须保持 false
+#     versioning: true      # 是否开启对象版本控制
+#     objectlocking: false  # 是否在创建时开启对象锁；通常需同时开启版本控制
+#   - name: backup-data
+#     policy: none
+#     purge: false
+#     versioning: true
+#     objectlocking: false
+buckets: 
+  - name: knowledge-metadata
+    policy: public
+    purge: false
+    versioning: false
+    objectlocking: false
+  - name: milvus
+    policy: none
+    purge: false
+    versioning: false
+    objectlocking: false
+
+makeBucketJob:
+  securityContext:
+    enabled: false
+    runAsUser: 1000
+    runAsGroup: 1000
+  resources:
+    requests:
+      memory: 128Mi
+  exitCommand: ""
+
+# 安装后通过 mc 执行的自定义命令。
+customCommands:
+customCommandJob:
+  securityContext:
+    enabled: false
+    runAsUser: 1000
+    runAsGroup: 1000
+  resources:
+    requests:
+      memory: 128Mi
+  extraVolumes: []
+  extraVolumeMounts: []
+  exitCommand: ""
+postJob:
+  podAnnotations: {}
+  annotations: {}
+  securityContext:
+    enabled: false
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# MinIO 服务端普通环境变量；敏感值应通过 extraSecret 提供。
+environment:
+
+# 包含 config.env 的额外 Secret，可用于 LDAP 等敏感环境变量。
+extraSecret: ~
+
+# OpenID Connect 身份认证配置，默认关闭。
+oidc:
+  enabled: false
+  configUrl: "https://identity-provider-url/.well-known/openid-configuration"
+  clientId: "minio"
+  clientSecret: ""
+  existingClientSecretName: ""
+  existingClientIdKey: ""
+  existingClientSecretKey: ""
+  claimName: "policy"
+  scopes: "openid,profile,email"
+  redirectUri: "https://console-endpoint-url/oauth_callback"
+  claimPrefix: ""
+  comment: ""
+  displayName: ""
+
+# NetworkPolicy 默认关闭。启用前确认客户端访问规则。
+networkPolicy:
+  enabled: false
+  flavor: kubernetes
+  allowExternal: true
+  egressEntities:
+   - kube-apiserver
+
+# 分布式生产环境建议启用 PDB，限制同时中断的 Pod 数量。
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+# MinIO Pod 使用的 ServiceAccount。
+serviceAccount:
+  create: true
+  name: "minio-sa"
+
+# Prometheus Operator 监控；启用前需安装 ServiceMonitor/Probe CRD。
+metrics:
+  serviceMonitor:
+    enabled: false
+    includeNode: false
+    public: true
+    additionalLabels: {}
+    annotations: {}
+    relabelConfigs: {}
+    relabelConfigsCluster: {}
+    namespace: ~
+    interval: ~
+    scrapeTimeout: ~
+
+# 可选 ETCD 集成。未使用相关功能时保持为空。
+etcd:
+  endpoints: []
+  pathPrefix: ""
+  corednsPathPrefix: ""
+  clientCert: ""
+  clientCertKey: ""

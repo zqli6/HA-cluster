@@ -1,0 +1,376 @@
+# MySQL/PXC 认证 Secret 配置
+#
+# 本 Chart 会根据下面的配置自动创建 Kubernetes Secret。
+# Secret 名称必须与 pxc-db.secretsName 保持一致；当前名称为 pxc-cluster-secrets。
+#
+# 安全注意事项：
+# 1. 下面密码仅为离线部署示例，生产环境必须替换为复杂且唯一的密码。
+# 2. values.yaml 含有明文密码，不能提交到公开代码仓库，也不要通过聊天或日志传播。
+# 3. 修改已部署集群的密码前，应确认 Operator、PXC 和 ProxySQL 对密码变更的处理方式，
+#    不建议在业务运行期间直接修改多个账户密码。
+secrets:
+  # PXC 集群使用的 Secret 名称，同时供 Operator、PXC 和初始化 Job 引用。
+  name: pxc-cluster-secrets
+
+  # MySQL root 管理员密码。用于 root 用户登录和集群初始化操作。
+  root: 5pX!8b.N7f3j
+
+  # XtraBackup 备份/恢复账户密码。用于 PXC 节点之间的状态恢复、
+  # SST/备份相关操作，不能随意删除或改成与其他账户不兼容的值。
+  xtrabackup: 5pX!8b.N7f3j
+
+  # MySQL 监控账户密码。用于 Operator 或监控组件检查 MySQL/PXC 状态。
+  monitor: 5pX!8b.N7f3j
+
+  # ProxySQL 管理账户密码。用于 Operator 管理 ProxySQL 配置、后端节点和路由规则。
+  proxyadmin: 5pX!8b.N7f3j
+
+  # Operator 管理 PXC 所需的账户密码。
+  operator: 5pX!8b.N7f3j
+
+  # PXC/Galera 节点复制和集群内部认证使用的密码。
+  replication: 5pX!8b.N7f3j
+
+  # PMM Server Token。当前 PMM 未启用，因此保持为空；启用 PMM 时再填写真实 Token。
+  pmmservertoken: ""
+
+# PXC Operator 配置
+pxc-operator:
+  # 是否监听所有命名空间。
+  # false 表示只监听安装时指定的命名空间（默认 pxc-prod），权限范围更小，推荐生产使用。
+  # 如果需要在多个命名空间部署 PXC，才考虑改为 true，并评估 RBAC 安全边界。
+  watchAllNamespaces: false
+
+  # 是否关闭 Percona 遥测/使用情况上报。
+  # true 表示不向外部发送遥测数据，适合离线环境。
+  disableTelemetry: true
+
+  # Operator Deployment、ServiceAccount 等资源的固定名称。
+  fullnameOverride: pxc-operator
+
+# PXC 数据库集群配置
+pxc-db:
+  # PXC 集群及其相关 Service、StatefulSet、PVC 的基础名称。
+  # 当前业务入口通常为：pxc-cluster-proxysql.pxc-prod.svc.cluster.local:3306
+  fullnameOverride: pxc-cluster
+
+  # PerconaXtraDBCluster CR 使用的版本。
+  # 当前离线包 Chart 版本为 1.14.1，但 Chart appVersion、Operator 和 CR 版本为 1.14.0，
+  # 这里不要误填为 1.14.1；必须与离线包中的 Operator/CR 兼容。
+  crVersion: 1.14.0
+
+  # 引用上面自动创建的认证 Secret。必须与 secrets.name 完全一致。
+  secretsName: pxc-cluster-secrets
+
+  # 是否允许 Operator 接受不安全配置。false 表示拒绝部分不安全设置，生产环境保持 false。
+  allowUnsafeConfigurations: false
+
+  # 是否启用 PXC 自定义资源校验 Webhook。启用后可以在提交配置时尽早发现格式和参数问题。
+  enableCRValidationWebhook: true
+
+  # PXC 配置更新策略。SmartUpdate 会尽量以滚动方式更新节点，降低业务中断风险。
+  updateStrategy: SmartUpdate
+
+  # Percona 版本检查和自动升级相关配置。
+  upgradeOptions: {}
+
+  # PXC MySQL 数据节点配置
+  pxc:
+    # PXC 数据节点数量。3 表示创建 3 个 MySQL/PXC Pod 和 3 个数据 PVC。
+    # 生产环境建议使用奇数副本数，避免故障时出现多数派判断问题。
+    size: 3
+
+    # PXC MySQL 镜像。离线环境必须提前将该镜像导入所有可能调度 PXC Pod 的节点，
+    # 或把 repository 改成可访问的内网 Registry 地址。
+    image:
+      repository: percona/percona-xtradb-cluster
+      tag: 8.0.35-27.1
+
+    # 节点异常退出或失联后，是否允许 Operator 自动执行恢复流程。
+    autoRecovery: true
+
+    # 镜像拉取策略。IfNotPresent 表示节点已有镜像时不访问镜像仓库，适合离线环境。
+    imagePullPolicy: IfNotPresent
+
+    # PXC 每个数据节点的资源保障和上限。
+    # requests 用于 Kubernetes 调度，limits 用于限制单个 Pod 的最大资源使用。
+    resources:
+      requests:
+        memory: 4Gi
+        cpu: "1"
+      limits:
+        memory: 6Gi
+        cpu: "2"
+
+    # Pod 反亲和拓扑键。按 Kubernetes 节点名称分散 PXC Pod，
+    # 尽量避免多个数据副本落在同一台物理/虚拟节点上。
+    affinity:
+      antiAffinityTopologyKey: kubernetes.io/hostname
+
+    # PDB（PodDisruptionBudget）配置。maxUnavailable=1 表示维护或驱逐时
+    # 最多允许 1 个 PXC Pod 同时不可用，避免人为操作一次影响多个数据节点。
+    podDisruptionBudget:
+      maxUnavailable: 1
+
+    # PXC 数据持久化配置。每个 PXC Pod 会申请一个独立 PVC，
+    # 当前 size=3、storage=30Gi 时预计创建 3 个 30Gi 数据 PVC，总申请容量约 90Gi。
+    volumeSpec:
+      persistentVolumeClaim:
+        # StorageClass 名称。
+        # 留空时由当前 Chart/Kubernetes 按其默认行为处理；如果环境中有明确的 StorageClass，
+        # 建议直接填写，例如 nfs-storage，并先用 kubectl get storageclass 确认名称存在。
+        storageClassName: "nfs-storage"
+
+        # PXC 数据盘访问模式。ReadWriteOnce 表示一个 PVC 通常由一个节点以读写方式挂载，
+        # 适合每个 PXC 实例独占自己的数据卷。
+        accessModes:
+          - ReadWriteOnce
+
+        # 每个 PXC 节点的数据盘容量。该容量应根据业务数据量、索引、日志和增长空间规划。
+        resources:
+          requests:
+            storage: 30Gi
+
+    # 写入 MySQL 配置文件的 mysqld 参数。
+    # 以下数值按当前每个 PXC Pod 4Gi 内存上限做了偏保守配置。
+    # 修改这些参数可能触发 PXC 配置滚动更新，生产变更前应评估复制和性能影响。
+    configuration: |
+      [mysqld]
+      # PXC 集群初始化或成员加入时，允许等待 Primary Component 最长 10 分钟。
+      wsrep_provider_options="pc.wait_prim_timeout=PT600S"
+
+      # 最大客户端连接数。建议通过 ProxySQL 和应用连接池控制实际连接数；
+      # 对 4Gi 内存限制的实例，500 比 1000 更稳妥。
+      max_connections=2000
+
+      # 事务提交时刷新 InnoDB Redo Log，提供较高的数据持久性保障。
+      innodb_flush_log_at_trx_commit=1
+      # 每次事务提交刷新 Binlog，降低节点异常时 Binlog 丢失风险。
+      sync_binlog=1
+      # PXC/Galera 使用 ROW 格式，降低语句复制导致数据不一致的风险。
+      binlog_format=ROW
+      # Binlog 保留 7 天，需要结合写入量和磁盘空间规划。
+      binlog_expire_logs_seconds=604800
+
+      # 缓存已创建的连接线程，减少高频连接建立和销毁的开销。
+      thread_cache_size=100
+      # 已打开表的缓存数量。表数量很多时可结合 Opened_tables 指标再调整。
+      table_open_cache=2000
+      # 单条 SQL、批量插入或大字段允许使用的最大数据包。
+      max_allowed_packet=64M
+
+      # 内存临时表上限，两个参数应保持一致。
+      # 这是会被多个连接并发使用的内存，不能按总内存比例简单设置得过大。
+      tmp_table_size=64M
+      max_heap_table_size=64M
+
+      # 以下为每连接缓冲区。保持较小值，避免高并发连接导致总内存快速膨胀。
+      sort_buffer_size=2M
+      join_buffer_size=2M
+      read_buffer_size=1M
+      read_rnd_buffer_size=1M
+
+      # 开启慢查询日志，记录执行超过 1 秒且至少扫描 1000 行的查询。
+      slow_query_log=ON
+      long_query_time=1
+      min_examined_row_limit=2000
+      # 默认不记录所有未使用索引的查询，避免日志量过大；专项排查时可临时开启。
+      log_queries_not_using_indexes=OFF
+
+      # 默认字符集、排序规则和时区。
+      character_set_server=utf8mb4
+      collation_server=utf8mb4_0900_ai_ci
+      default_time_zone=+08:00
+      # 表名大小写不敏感
+      lower_case_table_names=1
+    # Operator/容器启动阶段的额外等待时间，单位为秒。
+    readinessDelaySec: 60
+    livenessDelaySec: 900
+
+    # Readiness 探针：未就绪时不会接收业务流量；PXC 初次加入集群可能耗时较长。
+    readinessProbes:
+      initialDelaySeconds: 60
+      timeoutSeconds: 30
+      periodSeconds: 15
+      successThreshold: 1
+      failureThreshold: 12
+
+    # Liveness 探针：连续失败后 Kubernetes 才会重启容器。
+    # 初始等待 900 秒是为了给 PXC 初始化、SST/IST 和数据恢复留出时间。
+    livenessProbes:
+      initialDelaySeconds: 900
+      timeoutSeconds: 30
+      periodSeconds: 30
+      successThreshold: 1
+      failureThreshold: 10
+
+    # PXC Pod 终止宽限时间，单位为秒。较长时间有助于完成连接排空和节点优雅退出。
+    gracePeriod: 600
+
+  # HAProxy 当前关闭。业务统一通过 ProxySQL Service 访问，
+  # 不要在 NetworkPolicy 或初始化 Job 中再引用 HAProxy Service。
+  haproxy:
+    enabled: false
+
+  # ProxySQL 作为 MySQL 业务统一入口和读写路由组件。
+  proxysql:
+    # 启用 ProxySQL。
+    enabled: true
+
+    # ProxySQL 实例数量。3 表示创建 3 个 ProxySQL Pod，
+    # 并通常对应 3 个 ProxySQL PVC（如果子 Chart 的持久化保持开启）。
+    size: 3
+
+    # ProxySQL 镜像。离线环境需要提前导入节点或替换为内网 Registry 地址。
+    image: percona/percona-xtradb-cluster-operator:1.14.0-proxysql
+    imagePullPolicy: IfNotPresent
+
+    # 自定义标签。外层 NetworkPolicy 使用 mysql-entry=proxysql 选择这些 Pod。
+    labels:
+      mysql-entry: proxysql
+
+    # ProxySQL 主容器资源配置。
+    resources:
+      requests:
+        memory: 1Gi
+        cpu: 600m
+      limits:
+        memory: 2Gi
+        cpu: "1"
+
+    # ProxySQL sidecar 容器资源配置。sidecar 用于配置同步、探测或 Operator 辅助管理。
+    sidecarResources:
+      requests:
+        memory: 128Mi
+        cpu: 100m
+      limits:
+        memory: 256Mi
+        cpu: 300m
+
+    # 分散 ProxySQL Pod，避免入口组件集中在单个 Kubernetes 节点。
+    affinity:
+      antiAffinityTopologyKey: kubernetes.io/hostname
+
+    # 维护节点时最多同时中断 1 个 ProxySQL Pod。
+    podDisruptionBudget:
+      maxUnavailable: 1
+
+    # ProxySQL Pod 优雅停止等待时间，单位为秒。
+    gracePeriod: 60
+
+  # 日志采集器。当前关闭，避免离线环境额外准备镜像和资源。
+  logcollector:
+    enabled: false
+    image: percona/percona-xtradb-cluster-operator:1.14.0-logcollector
+
+  # Percona Monitoring and Management 客户端。当前关闭。
+  # 如需启用，必须准备 PMM Client 镜像、PMM Server 地址和 pmmservertoken。
+  pmm:
+    enabled: false
+    image:
+      repository: percona/pmm-client
+      tag: 2.41.0
+    serverHost: monitoring-service
+
+  # 备份配置。当前关闭，避免占位的 MinIO 地址被误用于生产。
+  # 启用前必须确认 MinIO/S3 地址、协议、证书、Bucket 和凭据 Secret 均真实有效。
+  backup:
+    enabled: false
+    image:
+      repository: percona/percona-xtradb-cluster-operator
+      tag: 1.14.0-pxc8.0-backup-pxb8.0.35
+    # PITR（时间点恢复）需要额外的 Binlog/备份配置，当前关闭。
+    pitr:
+      enabled: false
+    storages:
+      s3-backup:
+        type: s3
+        # true 表示校验 S3/MinIO TLS 证书；测试自签名证书时需单独评估，不建议生产关闭。
+        verifyTLS: true
+        s3:
+          bucket: mysql-backup
+          # 该 Secret 必须提前创建，并包含 S3/MinIO 访问凭据。
+          credentialsSecret: pxc-cluster-s3-credentials
+          region: us-east-1
+          # 当前为占位地址，启用备份前必须改成真实 MinIO/S3 地址。
+          endpointUrl: https://minio.example.com
+    # 定时备份计划。只有 backup.enabled=true 且存储配置有效时才会执行。
+    schedule:
+      - name: daily-backup
+        schedule: "0 2 * * *"
+        keep: 14
+        storageName: s3-backup
+
+# 集群初始化 SQL 配置
+initSql:
+  # true：首次 helm install 完成后，使用独立初始化镜像逐个创建数据库并导入 SQL。
+  # false：不创建初始化 Job，适合已存在数据库或需要人工审批 SQL 的场景。
+  enabled: false
+
+  # 独立初始化镜像。SQL 文件直接打包在镜像内，不受 ConfigMap 1MiB 限制。
+  # 离线环境需把该镜像导入所有可能运行 Job 的节点，或推送到内网 Registry。
+  image:
+    repository: mysql-pxc-init
+    tag: 1.0.0
+    pullPolicy: IfNotPresent
+
+  # 镜像内 SQL 文件的根目录，与 init-image/Dockerfile 中的 COPY 目标保持一致。
+  sqlBasePath: /opt/init-sql
+
+  # 初始化 Job 等待 ProxySQL 及执行所有 SQL 的总超时时间，单位为秒。
+  # 大文件导入建议至少 3600 秒，按实际数据量和存储性能继续调整。
+  waitTimeoutSeconds: 3600
+
+  # 大 SQL 导入失败后自动从头重试可能造成重复执行，因此默认不自动重试。
+  backoffLimit: 0
+
+  # 数据库与镜像内 SQL 文件一一对应。file 填写相对 sqlBasePath 的文件名。
+  # name 只能使用字母、数字、下划线和美元符号。
+  databases:
+    - name: langwell_ai_db
+      file: langwell_ai_db.sql
+    - name: langwell_doc_db
+      file: langwell_doc_db.sql
+    - name: langwell_ins_db
+      file: langwell_ins_db.sql
+    - name: langwell_notes_db
+      file: langwell_notes_db.sql
+    - name: langwell_pub_db
+      file: langwell_pub_db.sql
+    - name: langwell_model_db
+      file: langwell_model_db.sql
+    - name: nacos
+      file: nacos.sql
+    - name: xxl_job
+      file: xxl_job.sql
+    - name: lamp_base_1
+      file: lamp_base_1.sql
+    - name: lamp_ds_c_defaults
+      file: lamp_ds_c_defaults.sql
+
+# 集群外部访问配置
+externalAccess:
+  # true 时为 ProxySQL 创建固定 NodePort Service；false 时仅提供集群内 Service。
+  enabled: true
+  # 外部服务使用：任意 Kubernetes 节点 IP:30306
+  type: NodePort
+  nodePort: 30306
+
+# ProxySQL 入站网络策略
+networkPolicy:
+  # true 表示只允许下面规则匹配的来源访问 ProxySQL 3306。
+  # 如果业务访问异常，先检查业务命名空间标签、外部网段和 NetworkPolicy，而不是直接关闭策略。
+  enabled: true
+
+  # 是否允许带 mysql-client-access=true 标签的其他业务命名空间访问。
+  # 示例：kubectl label namespace ai mysql-client-access=true --overwrite
+  allowLabeledNamespaces: true
+
+  # 是否允许 pxc-prod 命名空间内的 Pod 访问 ProxySQL。
+  allowSameNamespace: true
+
+  # 允许访问 NodePort 的集群外部来源网段。
+  # 这里填写客户端实际来源 CIDR；空列表表示不额外允许集群外部访问。
+  # 192.168.104.0/24 仅为当前示例网段，请按实际业务网段调整。
+  externalCIDRs:
+    - 0.0.0.0/0

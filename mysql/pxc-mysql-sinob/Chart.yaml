@@ -1,0 +1,18 @@
+apiVersion: v2
+name: mysql-ha-pxc
+# 一个 Helm Release 同时安装 PXC Operator、PXC 集群、Secret 与 NetworkPolicy
+description: Percona XtraDB Cluster + ProxySQL 一键离线部署 Chart
+type: application
+version: 1.0.0
+# 两个依赖 Chart 的版本为 1.14.1，但其 appVersion/Operator/CR 版本为 1.14.0
+appVersion: "1.14.0"
+
+dependencies:
+  # PXC Operator：先安装 CRD 和 Operator，再由 pxc-db 创建集群
+  - name: pxc-operator
+    version: 1.14.1
+    repository: "file://charts/pxc-operator"
+  # PXC 数据库集群定义
+  - name: pxc-db
+    version: 1.14.1
+    repository: "file://charts/pxc-db"

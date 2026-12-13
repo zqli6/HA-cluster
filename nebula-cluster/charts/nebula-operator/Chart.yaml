@@ -1,0 +1,19 @@
+apiVersion: v2
+name: nebula-operator
+description: Nebula Operator Helm chart for Kubernetes
+version: 1.8.8
+appVersion: 1.8.8
+home: https://nebula-graph.io
+sources:
+- https://github.com/vesoft-inc/nebula-operator
+keywords:
+  - kubernetes
+  - operator
+  - nebula-graph
+  - database
+  - graph database
+maintainers:
+  - name: Kevin Liu
+    email: kevin.liu@vesoft.com
+  - name: Lei Qiao
+    email: kevin.qiao@vesoft.com

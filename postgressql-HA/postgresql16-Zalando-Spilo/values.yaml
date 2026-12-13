@@ -1,10 +1,15 @@
 image:
-  repository: swr.cn-southwest-2.myhuaweicloud.com/zqli/ghcr.io/zalando/spilo-16
+  repository: ghcr.io/zalando/spilo-16
   tag: "3.3-p1"
   pullPolicy: IfNotPresent
 
 nameOverride: ""
-fullnameOverride: ""
+# 资源名前缀（Pod / Service / DCS ConfigMap 都基于它）。
+# 固定为 postgres 时：pod postgres-0..2、svc postgres-haproxy、cm postgres-config。
+# ⚠️ 固定值意味着同一 namespace 只能装一个 release；一旦改动（哪怕只是置空让 release 决定），
+#    StatefulSet 名字会变 → 视为新集群、重新 bootstrap、挂新 PVC。已有数据的环境不要动这一项。
+# 如果需要按 release 命名，请在首次部署前就置空：release=pg → fullname=pg-postgresql-ha。
+fullnameOverride: "postgres"
 
 replicaCount: 3
 
@@ -13,8 +18,31 @@ auth:
   replicationUser: "replicator"
   replicationPassword: "5pX!8b.N7f3j"
 
+# 启动/就绪/存活探针：Patroni REST /health。
+# 首次从 leader 全量同步（pg_basebackup+WAL replay）在 NFS 上可能较慢，
+# 超过启动窗口会被 kubelet 判定失败并重启，故 failureThreshold 设得较大。
+probes:
+  startup:
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 90
+  readiness:
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+  liveness:
+    initialDelaySeconds: 60
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 10
+
 patroni:
-  scope: "pg-ha"
+  # DCS 集群标识（对应 ConfigMap <scope>-config / <scope>-leader）。
+  # 留空 = 取 fullname（当前 fullnameOverride=postgres，故 scope 就是 postgres）。
+  # 同一 namespace 里不要让两个集群复用同一个 scope，否则残留 DCS 会让新集群卡在 bootstrap。
+  scope: ""
   ttl: 30
   loopWait: 10
   retryTimeout: 10
@@ -22,12 +50,16 @@ patroni:
 
 # PostgreSQL 运行参数（通过 SPILO_CONFIGURATION 注入 bootstrap.dcs.postgresql.parameters）
 # 注意：
-#   - shared_buffers / max_connections 会被 Spilo 按内存自动覆盖，这里设置无效
+#   - shared_buffers / max_connections 会被 Spilo 按内存自动覆盖，这里设置无效（4Gi 实测写 300 仍是 100）
 #   - 其余参数（effective_cache_size / work_mem 等）生效
-#   - 参考阶梯配置见 DEPLOYMENT.md
+#   - max_connections 只是"期望值/记录"，实际以 DCS 为准；改法：patronictl edit-config 或
+#     REST PATCH /config，然后逐个重启（副本先行、主库最后），见 部署与运维.md 与
+#     Dify连接数调优.md 第三节
+#   - 参考阶梯配置见 部署与运维.md
 postgresql:
   parameters:
-    effective_cache_size: "3GB"
+    max_connections: 300
+    effective_cache_size: "4GB"
     work_mem: "4MB"
     maintenance_work_mem: "128MB"
     max_wal_size: "1GB"
@@ -37,6 +69,18 @@ postgresql:
     random_page_cost: "1.1"
     effective_io_concurrency: "200"
 
+databaseInit:
+  # 安装或升级后自动创建业务数据库；已存在的数据库会跳过。
+  enabled: true
+  databases:
+    - name: dify
+      owner: postgres
+    - name: dify_plugin
+      owner: postgres
+    - name: onlyoffice
+      owner: postgres
+
+
 ports:
   postgresql: 5432
   patroni: 8008
@@ -44,37 +88,66 @@ ports:
 service:
   type: ClusterIP
   port: 5432
+  # 集群外部访问 HAProxy 主库写入口；留空则不创建 NodePort。
+  nodePort:
+    enabled: true
+    port: 30432
 
 persistence:
   enabled: true
   storageClass: ""
   accessMode: ReadWriteOnce
-  size: "100Gi"
+  size: "30Gi"
   mountPath: /home/postgres/pgdata
 
 resources:
   requests:
-    cpu: "500m"
-    memory: "512Mi"
+    cpu: "1"
+    memory: "4Gi"
   limits:
     cpu: "2"
-    memory: "4Gi"
+    memory: "6Gi"
 
 podManagementPolicy: Parallel
 
+# 网络策略：保留端口边界，但不限制访问来源。
+# PostgreSQL 和 HAProxy 的必要端口对所有来源放行；不限制 Egress。
+networkPolicy:
+  enabled: true
+
+# 主动驱逐保护：节点维护时最多驱逐 1 个 PostgreSQL 或 HAProxy Pod。
+podDisruptionBudget:
+  enabled: true
+  postgresql:
+    maxUnavailable: 1
+  haproxy:
+    maxUnavailable: 1
+
 haproxy:
   replicas: 2
+  # Kubernetes DNS resolver：让 HAProxy 持续解析 PostgreSQL Pod DNS，
+  # 避免仅在启动时解析一次，Pod 重建/IP 变化后后端一直 MAINT。
+  dnsResolver:
+    # nameserver 必须填 kube-dns ClusterIP，安装时注入：
+    #   --set haproxy.dnsResolver.nameserver=$(kubectl -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}')
+    # 留空时不会渲染 resolvers 段（避免 ":53" 让 HAProxy 启动失败），此时后端只在启动时解析一次，
+    # Pod 重建/换主后需要重启 HAProxy 才能恢复——生产务必填上。
+    enabled: true
+    nameserver: ""   # kube-dns ClusterIP
+    validTtl: 10s
+    resolveRetries: 3
+    timeoutRetry: 1s
   image:
-    repository: swr.cn-southwest-2.myhuaweicloud.com/zqli/haproxy
+    repository: haproxy
     tag: "2.9-alpine"
     pullPolicy: IfNotPresent
   resources:
     requests:
-      cpu: "50m"
-      memory: "64Mi"
+      cpu: "100m"
+      memory: "128Mi"
     limits:
       cpu: "500m"
-      memory: "128Mi"
+      memory: "256Mi"
 
 nodeSelector: {}
 tolerations: []

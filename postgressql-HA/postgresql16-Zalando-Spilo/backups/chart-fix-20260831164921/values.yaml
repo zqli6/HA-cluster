@@ -1,0 +1,119 @@
+image:
+  repository: ghcr.io/zalando/spilo-16
+  tag: "3.3-p1"
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 3
+
+auth:
+  superuserPassword: "5pX!8b.N7f3j"
+  replicationUser: "replicator"
+  replicationPassword: "5pX!8b.N7f3j"
+
+patroni:
+  scope: ""
+  ttl: 30
+  loopWait: 10
+  retryTimeout: 10
+  maximumLagOnFailover: 33554432
+
+# PostgreSQL 运行参数（通过 SPILO_CONFIGURATION 注入 bootstrap.dcs.postgresql.parameters）
+# 注意：
+#   - shared_buffers / max_connections 会被 Spilo 按内存自动覆盖，这里设置无效
+#   - 其余参数（effective_cache_size / work_mem 等）生效
+#   - 参考阶梯配置见 DEPLOYMENT.md
+postgresql:
+  parameters:
+    max_connections: 400
+    effective_cache_size: "4GB"
+    work_mem: "4MB"
+    maintenance_work_mem: "128MB"
+    max_wal_size: "1GB"
+    checkpoint_timeout: "5min"
+    synchronous_commit: "on"
+    default_statistics_target: "100"
+    random_page_cost: "1.1"
+    effective_io_concurrency: "200"
+
+databaseInit:
+  # 安装或升级后自动创建业务数据库；已存在的数据库会跳过。
+  enabled: true
+  databases:
+    - name: dify
+      owner: postgres
+    - name: dify_plugin
+      owner: postgres
+    - name: onlyoffice
+      owner: postgres
+
+
+ports:
+  postgresql: 5432
+  patroni: 8008
+
+service:
+  type: ClusterIP
+  port: 5432
+  # 集群外部访问 HAProxy 主库写入口；留空则不创建 NodePort。
+  nodePort:
+    enabled: true
+    port: 30432
+
+persistence:
+  enabled: true
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: "30Gi"
+  mountPath: /home/postgres/pgdata
+
+resources:
+  requests:
+    cpu: "1"
+    memory: "4Gi"
+  limits:
+    cpu: "2"
+    memory: "6Gi"
+
+podManagementPolicy: Parallel
+
+# 网络策略：保留端口边界，但不限制访问来源。
+# PostgreSQL 和 HAProxy 的必要端口对所有来源放行；不限制 Egress。
+networkPolicy:
+  enabled: true
+
+# 主动驱逐保护：节点维护时最多驱逐 1 个 PostgreSQL 或 HAProxy Pod。
+podDisruptionBudget:
+  enabled: true
+  postgresql:
+    maxUnavailable: 1
+  haproxy:
+    maxUnavailable: 1
+
+haproxy:
+  replicas: 2
+  image:
+    repository: haproxy
+    tag: "2.9-alpine"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "500m"
+      memory: "128Mi"
+
+nodeSelector: {}
+tolerations: []
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgresql-ha

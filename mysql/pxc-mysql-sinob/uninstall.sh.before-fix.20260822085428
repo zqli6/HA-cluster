@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+NAMESPACE="${NAMESPACE:-ai}"
+RELEASE="${RELEASE:-pxc-cluster}"
+DELETE_PVC="${DELETE_PVC:-false}"
+
+helm uninstall "${RELEASE}" -n "${NAMESPACE}" --wait || true
+
+if [[ "${DELETE_PVC}" == "true" ]]; then
+  echo "警告：正在删除 ${NAMESPACE} 中属于 PXC 的 PVC，数据将不可恢复。"
+  kubectl delete pvc -n "${NAMESPACE}" -l app.kubernetes.io/instance=pxc-cluster --ignore-not-found
+else
+  echo "PVC 默认保留。确认不需要数据后再使用 DELETE_PVC=true ./uninstall.sh"
+fi

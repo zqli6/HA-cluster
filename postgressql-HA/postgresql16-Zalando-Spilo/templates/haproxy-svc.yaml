@@ -20,3 +20,26 @@ spec:
   selector:
     {{- include "pg.selectorLabels" . | nindent 4 }}
     component: haproxy
+
+{{- if .Values.service.nodePort.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pg.fullname" . }}-postgresql
+  labels:
+    {{- include "pg.labels" . | nindent 4 }}
+    component: haproxy
+    access: external
+spec:
+  type: NodePort
+  ports:
+    - name: postgresql
+      port: {{ .Values.service.port }}
+      targetPort: primary
+      nodePort: {{ .Values.service.nodePort.port }}
+      protocol: TCP
+  selector:
+    {{- include "pg.selectorLabels" . | nindent 4 }}
+    component: haproxy
+{{- end }}

@@ -1,0 +1,73 @@
+{{- if eq .Values.global.mode "cluster" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "nacos.fullname" . }}-hs
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nacos.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: client-http
+    - name: client-rpc
+      port: {{ add .Values.service.port 1000 }}
+      targetPort: client-rpc
+    - name: raft-rpc
+      port: {{ add .Values.service.port 1001 }}
+      targetPort: raft-rpc
+    - name: old-raft-rpc
+      port: 7848
+      targetPort: old-raft-rpc
+    {{- if eq (include "nacos.isV3" .) "true" }}
+    - name: console
+      port: {{ .Values.nacos.consolePort }}
+      targetPort: console
+    - name: mcp
+      port: {{ .Values.nacos.mcpPort }}
+      targetPort: mcp
+    {{- end }}
+  selector:
+    {{- include "nacos.selectorLabels" . | nindent 4 }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "nacos.fullname" . }}-cs
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nacos.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: client-http
+      {{- if eq .Values.service.type "NodePort" }}
+      nodePort: {{ .Values.service.nodePort }}
+      {{- end }}
+    - name: client-rpc
+      port: {{ add .Values.service.port 1000 }}
+      targetPort: client-rpc
+      {{- if eq .Values.service.type "NodePort" }}
+      nodePort: {{ .Values.service.grpcNodePort }}
+      {{- end }}
+    - name: raft-rpc
+      port: {{ add .Values.service.port 1001 }}
+      targetPort: raft-rpc
+      {{- if eq .Values.service.type "NodePort" }}
+      nodePort: {{ .Values.service.raftNodePort }}
+      {{- end }}
+    - name: old-raft-rpc
+      port: 7848
+      targetPort: old-raft-rpc
+  selector:
+    {{- include "nacos.selectorLabels" . | nindent 4 }}

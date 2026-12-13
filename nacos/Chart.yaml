@@ -1,0 +1,10 @@
+apiVersion: v2
+name: nacos
+description: Nacos official Helm chart for Kubernetes
+type: application
+version: 1.0.0
+appVersion: "2.2.3"
+home: https://nacos.io/
+icon: https://img.alicdn.com/imgextra/i4/O1CN01rW3vAB1FDWKSOiFf0_!!6000000000453-2-tps-204-40.png
+maintainers:
+  - name: nacos-group

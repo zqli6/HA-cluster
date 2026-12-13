@@ -1,0 +1,211 @@
+{{- if .Values.controllerManager.create }}
+{{- if and (or .Values.admissionWebhook.contollerManagerAdmissionWebhook.create .Values.admissionWebhook.autoscalerAdmissionWebhook.create) (not .Values.admissionWebhook.useCertManager) }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ template "admission-webhook.name" . }}-secret
+  namespace: {{ template "nebula-operator.namespace" . }}
+type: kubernetes.io/tls
+data:
+  tls.crt: ""
+  tls.key: ""
+  ca.crt: ""
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ template "controller-manager.name" . }}-deployment
+  namespace: {{ template "nebula-operator.namespace" . }}
+  labels:
+  {{- include "controller-manager.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.controllerManager.replicas }}
+  selector:
+    matchLabels:
+    {{- include "controller-manager.matchLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+      {{- include "controller-manager.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ template "controller-manager.name" . }}-sa
+      {{- include "nebula-operator.imagePullSecrets" . | indent 6 }}
+      {{- with .Values.controllerManager.extraInitContainers }}
+      initContainers:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: controller-manager
+          image: {{ .Values.image.nebulaOperator.image }}
+          imagePullPolicy: {{ .Values.image.nebulaOperator.imagePullPolicy }}
+          command:
+            - /usr/local/bin/controller-manager
+          args:
+            {{- if .Values.watchNamespaces }}
+            - --watch-namespaces={{ .Values.watchNamespaces }}
+            {{- end }}
+            {{- if .Values.nebulaObjectSelector }}
+            - --nebula-object-selector={{ .Values.nebulaObjectSelector }}
+            {{- end }}
+            - --sync-period={{ .Values.syncPeriod }}
+            - --concurrent-nebulacluster-syncs={{ .Values.concurrentNebulaClusterSyncs }}
+            - --concurrent-nebularestore-syncs={{ .Values.concurrentNebulaRestoreSyncs }}
+            - --concurrent-nebulacronbackup-syncs={{ .Values.concurrentNebulaCronBackupSyncs }}
+            - --concurrent-nebulabackup-syncs={{ .Values.concurrentNebulaBackupSyncs }}
+            - --leader-elect
+            - --leader-elect-resource-namespace={{ template "nebula-operator.namespace" . }}
+            - --enable-admission-webhook={{ .Values.admissionWebhook.contollerManagerAdmissionWebhook.create }}
+            - --webhook-secure-port={{ .Values.admissionWebhook.contollerManagerAdmissionWebhook.webhookBindPort }}
+            - --webhook-namespace={{ template "nebula-operator.namespace" . }}
+            - --webhook-server-name={{ template "admission-webhook.name" . }}-validating
+            - --webhook-names={{ template "controller-manager-admission-webhook.name" . }}-service,{{ template "autoscaler-admission-webhook.name" . }}-service
+            - --certificate-validity={{ .Values.admissionWebhook.certValidity }}
+            - --use-cert-generator={{ not .Values.admissionWebhook.useCertManager }}
+            - --secret-namespace={{ template "nebula-operator.namespace" . }}
+            - --secret-name={{ template "admission-webhook.name" . }}-secret
+            - --kube-domain={{ default "cluster.local" .Values.kubernetesClusterDomain }}
+            - --enable-kruise-scheme={{ .Values.enableKruiseScheme }}
+            - --v={{ .Values.controllerManager.verbosity }}
+          {{- if or .Values.kubernetesClusterDomain .Values.controllerManager.env }}
+          env:
+          {{- if .Values.kubernetesClusterDomain }}
+            - name: KUBERNETES_CLUSTER_DOMAIN
+              value: {{ .Values.kubernetesClusterDomain }}
+          {{- end }}
+          {{- if .Values.controllerManager.env }}{{ toYaml .Values.controllerManager.env | nindent 12 }}{{- end }}
+          {{- end }}
+          {{- if .Values.admissionWebhook.contollerManagerAdmissionWebhook.create }}
+          ports:
+            - containerPort: {{ .Values.admissionWebhook.contollerManagerAdmissionWebhook.webhookBindPort | default 9443 }}
+              name: webhook-server
+              protocol: TCP
+          {{- end }}
+          resources:
+          {{- toYaml .Values.controllerManager.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+          {{- if or .Values.controllerManager.extraVolumeMounts .Values.admissionWebhook.contollerManagerAdmissionWebhook.create }}
+          volumeMounts:
+          {{- if .Values.admissionWebhook.contollerManagerAdmissionWebhook.create }}
+            - mountPath: /tmp/k8s-webhook-server/serving-certs
+              name: cert
+              readOnly: true
+          {{- end }}
+          {{- if .Values.controllerManager.extraVolumeMounts }}
+          {{- toYaml .Values.controllerManager.extraVolumeMounts | nindent 12 }}
+          {{- end }}
+          {{- end }}
+        - name: autoscaler
+          image: {{ .Values.image.nebulaOperator.image }}
+          imagePullPolicy: {{ .Values.image.nebulaOperator.imagePullPolicy }}
+          command:
+            - /usr/local/bin/autoscaler
+          args:
+            - --concurrent-autoscaler-syncs={{ .Values.concurrentAutoscalerSyncs }}
+            - --health-probe-bind-address=:8091
+            - --metrics-bind-address=:8090
+            - --leader-elect
+            - --leader-elect-resource-namespace={{ template "nebula-operator.namespace" . }}
+            - --v={{ .Values.controllerManager.verbosity }}
+            - --enable-admission-webhook={{ .Values.admissionWebhook.autoscalerAdmissionWebhook.create }}
+            - --webhook-secure-port={{ .Values.admissionWebhook.autoscalerAdmissionWebhook.webhookBindPort }}
+            - --webhook-namespace={{ template "nebula-operator.namespace" . }}
+            - --webhook-server-name={{ template "admission-webhook.name" . }}-validating
+            - --webhook-names={{ template "controller-manager-admission-webhook.name" . }}-service,{{ template "autoscaler-admission-webhook.name" . }}-service
+            - --certificate-validity={{ .Values.admissionWebhook.certValidity }}
+            - --use-cert-generator={{ not .Values.admissionWebhook.useCertManager }}
+            - --secret-namespace={{ template "nebula-operator.namespace" . }}
+            - --secret-name={{ template "admission-webhook.name" . }}-secret
+            - --kube-domain={{ default "cluster.local" .Values.kubernetesClusterDomain }}
+          {{- if or .Values.kubernetesClusterDomain .Values.controllerManager.env }}
+          env:
+          {{- if .Values.kubernetesClusterDomain }}
+            - name: KUBERNETES_CLUSTER_DOMAIN
+              value: {{ .Values.kubernetesClusterDomain }}
+          {{- end }}
+          {{- if .Values.controllerManager.env }}{{ toYaml .Values.controllerManager.env | nindent 12 }}{{- end }}
+          {{- end }}
+          {{- if .Values.admissionWebhook.autoscalerAdmissionWebhook.create }}
+          ports:
+            - containerPort: {{ .Values.admissionWebhook.autoscalerAdmissionWebhook.webhookBindPort | default 9448 }}
+              name: webhook-server
+              protocol: TCP
+          {{- end }}
+          resources:
+          {{- toYaml .Values.controllerManager.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8091
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8091
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+          {{- if .Values.admissionWebhook.autoscalerAdmissionWebhook.create }}
+          volumeMounts:
+            - mountPath: /tmp/k8s-webhook-server/serving-certs
+              name: cert
+              readOnly: true
+          {{- end }}
+    {{- with .Values.controllerManager.sidecarContainers }}
+      {{- range $name, $spec :=  $.Values.controllerManager.sidecarContainers }}
+        - name: {{ $name }}
+          {{- if kindIs "string" $spec }}
+            {{- tpl $spec $ | nindent 10 }}
+          {{- else }}
+            {{- toYaml $spec | nindent 10 }}
+          {{- end }}
+      {{- end }}
+    {{- end }}
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      {{- with .Values.controllerManager.securityContext }}
+      securityContext:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: 10
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+      {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or .Values.controllerManager.extraVolumes (or .Values.admissionWebhook.contollerManagerAdmissionWebhook.create .Values.admissionWebhook.autoscalerAdmissionWebhook.create) }}
+      volumes:
+      {{- if or .Values.admissionWebhook.contollerManagerAdmissionWebhook.create .Values.admissionWebhook.autoscalerAdmissionWebhook.create}}
+      - name: cert
+        secret:
+          defaultMode: 420
+          secretName: {{ template "admission-webhook.name" . }}-secret
+      {{- end }}
+      {{- if .Values.controllerManager.extraVolumes }}
+      {{- toYaml .Values.controllerManager.extraVolumes | nindent 8 }}
+      {{- end }}
+      {{- end }}
+{{- end }}
